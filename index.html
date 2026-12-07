@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="cinestudy.jpg" type="image/jpeg">
+<link rel="apple-touch-icon" href="cinestudy.jpg">
+<meta name="theme-color" content="#14181C">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CineStudy">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>CineStudy</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config = {
+  theme: { extend: {
+    colors: {
+      bg: 'var(--bg)', panel: 'var(--panel)', 'panel-2': 'var(--panel-2)', line: 'var(--line)', field: 'var(--field)',
+      fg: 'var(--fg)', muted: 'var(--muted)', acc: 'var(--acc)', warn: 'var(--warn)',
+      'acc-soft': 'var(--acc-soft)', 'warn-soft': 'var(--warn-soft)'
+    },
+    fontFamily: {
+      sans: ['Inter', 'system-ui', 'sans-serif'],
+      display: ['"Space Grotesk"', 'Inter', 'system-ui', 'sans-serif'],
+      serif: ['"Instrument Serif"', 'Georgia', 'serif'],
+      mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace']
+    }
+  } }
+};
+</script>
+<style>
+/* Layout: sticky slate-style header with three tabs, content in a centered 72rem column;
+   Diário and Dossiê split into form + side panel on wide screens. Single dark look, as requested. */
+:root {
+  --bg: #14181C;
+  --panel: #1A2027;
+  --panel-2: #1F2730;
+  --field: #0F1317;
+  --line: #2C3440;
+  --fg: #E8ECEF;
+  --muted: #92A0AF;
+  --placeholder: #66737F;
+  --acc: #00E054;
+  --acc-soft: rgba(0, 224, 84, .12);
+  --warn: #FF8000;
+  --warn-soft: rgba(255, 128, 0, .14);
+  color-scheme: dark;
+}
+html, body { background: var(--bg); }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: radial-gradient(46rem 22rem at 6% -4%, rgba(0, 224, 84, .10), transparent 65%), radial-gradient(40rem 20rem at 100% -2%, rgba(255, 128, 0, .08), transparent 65%);
+  background-repeat: no-repeat;
+  color: var(--fg);
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  padding-block: 0 4rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+  z-index: 10; background: var(--bg);
+}
+.hdr { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; background: rgba(20, 24, 28, .88); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+input, textarea, select, button { font: inherit; color: inherit; }
+input::placeholder, textarea::placeholder { color: var(--placeholder); }
+input[type="date"] { color-scheme: dark; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+::selection { background: var(--acc); color: #0b0e10; }
+details > summary { list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+.scroll-x { overflow-x: auto; scrollbar-width: thin; }
+.tabular { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) {
+  .tr { transition: background-color .15s, border-color .15s, color .15s; }
+}
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 30; opacity: .05;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.chip { border-radius: 9999px; border: 1px solid var(--line); background: rgba(15, 19, 23, .8); padding: 2px 10px; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.lbl { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.perf { height: 6px; opacity: .6; background: repeating-linear-gradient(90deg, var(--line) 0 9px, transparent 9px 18px); border-radius: 2px; }
+.perf-sm { height: 3px; background: repeating-linear-gradient(90deg, #3a4553 0 5px, transparent 5px 10px); border-radius: 1px; }
+.card { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 16px 34px -24px rgba(0, 0, 0, .9); }
+.card-hover:hover { border-color: #3d4858; }
+.glow { box-shadow: 0 0 18px -4px rgba(0, 224, 84, .6); }
+.rot { display: inline-flex; transition: transform .2s; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) { .rise { animation: rise .35s ease both; } }
+.mk { all: unset; cursor: pointer; white-space: pre-wrap; border-radius: 4px; padding: 1px 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.mk:focus-visible, .mk.on { outline: 2px solid var(--fg); outline-offset: 1px; }
+.mk-ortografia { background: linear-gradient(to top, #FF6B6B 0 2px, transparent 2px), rgba(255, 107, 107, .20); }
+.mk-gramatica { background: linear-gradient(to top, #FF8000 0 2px, transparent 2px), rgba(255, 128, 0, .20); }
+.mk-pontuacao { background: linear-gradient(to top, #5CB8FF 0 2px, transparent 2px), rgba(92, 184, 255, .20); }
+.mk-estilo { background: linear-gradient(to top, #C39BFF 0 2px, transparent 2px), rgba(195, 155, 255, .20); }
+.mk-repeticao { background: linear-gradient(to top, #FFD23F 0 2px, transparent 2px), rgba(255, 210, 63, .18); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin { animation: spin .8s linear infinite; }
+</style>
+
+<script>
+/* Manifesto do app: usa cinestudy.jpg (na mesma pasta deste arquivo) como ícone da tela inicial */
+(function () {
+  try {
+    var base = new URL('.', location.href).href;
+    var icon = new URL('cinestudy.jpg', base).href;
+    var m = { name: 'CineStudy', short_name: 'CineStudy', description: 'Rotina de estudo de cinema por diretor', lang: 'pt-BR',
+      start_url: base, scope: base, display: 'standalone', background_color: '#14181C', theme_color: '#14181C',
+      icons: [{ src: icon, sizes: '192x192 512x512', type: 'image/jpeg', purpose: 'any' }] };
+    var l = document.createElement('link'); l.rel = 'manifest';
+    l.href = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }));
+    document.head.appendChild(l);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<div id="root"><p style="padding:2rem;color:#92A0AF">Carregando CineStudy…</p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+const { useState, useEffect, useRef } = React;
+const html = htm.bind(React.createElement);
+
+/* ---------- constantes e dados ---------- */
+const KEY = 'cinestudy:v1';
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+function seed() {
+  return { weeks: [], reviews: {}, reviewId: 'free', tab: 'plan' };
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (d && Array.isArray(d.weeks)) return { ...d, reviews: d.reviews || (d.review ? { free: d.review } : {}), reviewId: 'free', tab: ['review', 'dir'].includes(d.tab) ? d.tab : 'plan' };
+    }
+  } catch (e) {}
+  return seed();
+}
+
+function blankWeek(n, data) {
+  return { id: uid(), name: data.name || ('Semana ' + n), director: data.director, start: data.start, end: data.end, photo: data.photo || '', movies: [] };
+}
+
+/* ---------- utilitários ---------- */
+const fmtDate = (d) => { if (!d) return ''; const p = d.split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : d; };
+const clean = (s) => (s || '').trim().replace(/[.\s]+$/, '');
+const ratingStr = (n) => (n ? Number(n).toFixed(1) : '');
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch (e) { return false; }
+}
+
+const findMovie = (s, id) => { for (const w of s.weeks) { const m = w.movies.find((x) => x.id === id); if (m) return { w, m }; } return null; };
+
+/* ---------- componentes base ---------- */
+const inputCls = 'w-full bg-field border border-line rounded-xl px-3.5 py-2.5 text-fg focus:outline-none focus:border-acc focus:shadow-[0_0_0_3px_rgba(0,224,84,.14)] tr';
+const btnCls = 'rounded-xl border border-line bg-panel-2 px-3.5 py-2 text-sm font-medium hover:border-acc tr';
+const iconBtn = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-panel-2 text-fg hover:border-acc tr';
+const ICONS = {
+  plus: ['M12 5v14', 'M5 12h14'],
+  pencil: ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'],
+  trash: ['M3 6h18', 'M8 6V4h8v2', 'M19 6l-1 14H6L5 6', 'M10 11v6', 'M14 11v6'],
+  check: ['M20 6 9 17l-5-5'],
+  x: ['M18 6 6 18', 'M6 6l12 12'],
+  film: ['M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z', 'M7 5v14', 'M17 5v14', 'M3 9h4', 'M3 15h4', 'M17 9h4', 'M17 15h4'],
+  chevron: ['M9 6l6 6-6 6'],
+  spell: ['M4 18l5-12 5 12', 'M5.8 14h6.4', 'M16 15l2.5 2.5L22 12'],
+  bulb: ['M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5', 'M9 18h6', 'M10 22h4']
+};
+function Icon({ n, s }) {
+  const size = s || 18;
+  return html`<svg viewBox="0 0 24 24" width=${size} height=${size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">${ICONS[n].map((d, k) => html`<path key=${k} d=${d} />`)}</svg>`;
+}
+function ConfirmTrash({ ask, label, onConfirm }) {
+  const [on, setOn] = useState(false);
+  return on
+    ? html`<div className="flex items-center gap-2 text-sm"><span className="text-muted">${ask}</span>
+        <button type="button" aria-label="Confirmar" onClick=${onConfirm} className=${iconBtn + ' !border-warn !bg-warn !text-bg'}><${Icon} n="check" /></button>
+        <button type="button" aria-label="Cancelar" onClick=${() => setOn(false)} className=${iconBtn}><${Icon} n="x" /></button></div>`
+    : html`<button type="button" aria-label=${label} title=${label} onClick=${() => setOn(true)} className=${iconBtn + ' hover:!border-warn hover:text-warn'}><${Icon} n="trash" /></button>`;
+}
+
+function TextField({ id, label, hint, value, onChange, rows, placeholder, type }) {
+  return html`<div>
+    <label htmlFor=${id} className="mb-1 block text-sm font-medium text-fg">${label}${hint ? html` <span className="font-normal text-muted">${hint}</span>` : null}</label>
+    ${rows
+      ? html`<textarea id=${id} rows=${rows} value=${value || ''} placeholder=${placeholder || ''} onChange=${(e) => onChange(e.target.value)} className=${inputCls + ' resize-y leading-snug'} />`
+      : html`<input id=${id} type=${type || 'text'} value=${value || ''} placeholder=${placeholder || ''} onChange=${(e) => onChange(e.target.value)} className=${inputCls} />`}
+  </div>`;
+}
+
+function CopyButton({ getText, label, className }) {
+  const [st, setSt] = useState('idle');
+  const go = async () => {
+    const ok = await copyText(getText());
+    setSt(ok ? 'ok' : 'fail');
+    setTimeout(() => setSt('idle'), 2200);
+  };
+  const cls = st === 'ok' ? 'bg-acc text-bg border-acc' : st === 'fail' ? 'bg-warn text-bg border-warn' : 'bg-acc-soft text-acc border-acc';
+  return html`<button type="button" onClick=${go} className=${'rounded-xl border px-4 py-2.5 text-sm font-semibold tr ' + cls + ' ' + (className || '')} aria-live="polite">
+    ${st === 'ok' ? 'Copiado!' : st === 'fail' ? 'Não copiou — selecione o texto e use Ctrl+C' : label}
+  </button>`;
+}
+
+const STAR = 'M12 2l2.9 6.9 7.5.6-5.7 4.9 1.7 7.3L12 17.8 5.6 21.7l1.7-7.3L1.6 9.5l7.5-.6z';
+function Stars({ value, onChange }) {
+  const v = value || 0;
+  return html`<div className="flex items-center gap-1" role="group" aria-label="Nota de 0,5 a 5 estrelas">
+    ${[1, 2, 3, 4, 5].map((i) => {
+      const fill = Math.max(0, Math.min(1, v - (i - 1)));
+      return html`<div key=${i} className="relative h-11 w-11 sm:h-10 sm:w-10">
+        <svg viewBox="0 0 24 24" className="absolute inset-0 h-full w-full" aria-hidden="true"><path d=${STAR} fill="#2C3440" /></svg>
+        <svg viewBox="0 0 24 24" className="absolute inset-0 h-full w-full" aria-hidden="true" style=${{ clipPath: 'inset(0 ' + (100 - fill * 100) + '% 0 0)' }}><path d=${STAR} fill="#00E054" /></svg>
+        <button type="button" aria-label=${(i - 0.5).toString().replace('.', ',') + ' estrelas'} onClick=${() => onChange(v === i - 0.5 ? 0 : i - 0.5)} className="absolute left-0 top-0 h-full w-1/2 rounded-l-md" />
+        <button type="button" aria-label=${i + (i === 1 ? ' estrela' : ' estrelas')} onClick=${() => onChange(v === i ? 0 : i)} className="absolute right-0 top-0 h-full w-1/2 rounded-r-md" />
+      </div>`;
+    })}
+    <span className="ml-2 min-w-[2.5rem] font-mono text-lg tabular text-acc">${v ? v.toFixed(1) : '—'}</span>
+    ${v ? html`<button type="button" aria-label="Limpar nota" title="Limpar nota" onClick=${() => onChange(0)} className="ml-1 text-muted hover:text-fg"><${Icon} n="x" s=${16} /></button>` : null}
+  </div>`;
+}
+
+function RatingView({ value }) {
+  const v = value || 0;
+  if (!v) return html`<span className="text-sm text-muted">Sem nota ainda</span>`;
+  return html`<span className="flex items-baseline gap-2" aria-label=${'Nota ' + v.toFixed(1) + ' de 5'}>
+    <span className="font-mono text-xl tracking-wider text-acc">${'★'.repeat(Math.floor(v))}${v % 1 ? '½' : ''}</span>
+    <span className="font-mono text-sm tabular text-muted">${v.toFixed(1)}</span>
+  </span>`;
+}
+
+function FilmStrip({ done, total }) {
+  return html`<div className="space-y-2">
+    <div className="space-y-1 rounded-lg border border-line bg-field px-2 py-1.5" role="progressbar" aria-valuemin="0" aria-valuemax=${total} aria-valuenow=${done} aria-label="Progresso da semana">
+      <div className="perf-sm" />
+      <div className="flex gap-1">
+        ${Array.from({ length: total }, (_, i) => html`<div key=${i} className=${'h-4 flex-1 rounded-[4px] border tr ' + (i < done ? 'glow border-acc bg-acc' : 'border-line bg-panel')} />`)}
+      </div>
+      <div className="perf-sm" />
+    </div>
+    <p className="font-mono text-sm tabular text-muted"><span className="font-semibold text-fg">${done}/${total}</span> filmes concluídos</p>
+  </div>`;
+}
+
+/* ---------- aba 1: planejamento ---------- */
+function readImage(file, max, cb) {
+  const fr = new FileReader();
+  fr.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const sc = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#14181C'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      cb(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => cb(null);
+    img.src = fr.result;
+  };
+  fr.onerror = () => cb(null);
+  fr.readAsDataURL(file);
+}
+
+function PhotoPicker({ id, label, value, onChange, shape, max, empty, addText, changeText }) {
+  const [err, setErr] = useState('');
+  const round = shape === 'round';
+  const pick = (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    readImage(f, max, (url) => { if (url) { setErr(''); onChange(url); } else setErr('Não foi possível ler essa imagem.'); });
+  };
+  return html`<div className=${'flex ' + (round ? 'items-center gap-3' : 'shrink-0 flex-col items-start gap-2')}>
+    <div className=${'shrink-0 overflow-hidden border border-line bg-field ' + (round ? 'h-20 w-20 rounded-full' : 'h-36 w-24 rounded-lg')}>
+      ${value
+        ? html`<img src=${value} alt=${label} className="h-full w-full object-cover" />`
+        : html`<span className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center text-xs text-muted"><${Icon} n="film" s=${22} />${empty}</span>`}
+    </div>
+    <div className="flex flex-col items-start gap-2">
+      <div className="flex items-center gap-2">
+        <label htmlFor=${id} title=${value ? changeText : addText} className=${iconBtn + ' cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-acc'}>
+          <${Icon} n=${value ? 'pencil' : 'plus'} />
+          <input id=${id} type="file" accept="image/*" aria-label=${value ? changeText : addText} onChange=${pick} className="sr-only" />
+        </label>
+        ${value ? html`<button type="button" aria-label="Remover imagem" title="Remover imagem" onClick=${() => onChange('')} className=${iconBtn + ' hover:!border-warn hover:text-warn'}><${Icon} n="trash" /></button>` : null}
+      </div>
+      ${err ? html`<p className="text-xs text-warn">${err}</p>` : null}
+    </div>
+  </div>`;
+}
+
+function Avatar({ photo, name, big }) {
+  const sz = big ? 'h-16 w-16' : 'h-14 w-14';
+  const ini = (name || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0] || '').join('').toUpperCase();
+  return photo
+    ? html`<img src=${photo} alt="" className=${sz + ' shrink-0 rounded-full object-cover shadow-lg ring-2 ring-white/20'} />`
+    : html`<span className=${sz + ' flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2C3440] to-[#181d23] font-serif text-2xl text-muted ring-2 ring-line'} aria-hidden="true">${ini}</span>`;
+}
+
+function EmptyState({ icon, title, text }) {
+  return html`<div className="card flex flex-col items-center gap-3 px-6 py-12 text-center">
+    <span className="flex h-16 w-16 items-center justify-center rounded-full border border-line bg-field text-acc"><${Icon} n=${icon} s=${28} /></span>
+    <p className="font-serif text-3xl leading-none">${title}</p>
+    <p className="max-w-sm text-sm text-muted">${text}</p>
+  </div>`;
+}
+
+function MovieRow({ w, m, i, s, updMovie, delMovie, openMovie }) {
+  const open = m.open === undefined ? !m.title : m.open;
+  const r = (s.reviews || {})[m.id] || {};
+  const watched = m.status === 'watched';
+  return html`<li className=${'rounded-xl border bg-field tr ' + (watched ? 'border-acc' : 'border-line')}>
+    <button type="button" aria-expanded=${open} onClick=${() => updMovie(w.id, m.id, { open: !open })} className="flex w-full items-center gap-3 p-3 text-left">
+      <span className="shrink-0 rounded-md border border-line bg-panel px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-muted">Dia ${i + 1}</span>
+      ${m.cover ? html`<img src=${m.cover} alt="" className="h-16 w-11 shrink-0 rounded-md object-cover shadow-lg ring-1 ring-white/10" />` : null}
+      <span className="min-w-0 flex-1 truncate font-medium">${m.title || 'Slot vazio'}${m.year ? html` <span className="font-normal text-muted">${m.year}</span>` : null}</span>
+      ${r.rating ? html`<span className="shrink-0 font-mono text-sm tabular text-acc">★ ${r.rating.toFixed(1)}</span>` : null}
+      ${watched ? html`<span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-acc text-bg" aria-label="Assistido"><${Icon} n="check" s=${14} /></span>` : null}
+      <span className=${'rot shrink-0 text-muted ' + (open ? 'rotate-90' : '')} aria-hidden="true"><${Icon} n="chevron" s=${18} /></span>
+    </button>
+    ${open ? html`<div className="flex gap-3 border-t border-line p-4">
+      <${PhotoPicker} id=${'c-' + m.id} label="Capa do filme" shape="poster" max=${480} value=${m.cover} empty="Sem capa" addText="Adicionar capa" changeText="Trocar capa" onChange=${(v) => updMovie(w.id, m.id, { cover: v })} />
+      <div className="min-w-0 flex-1 space-y-3">
+        <input id=${'t-' + m.id} aria-label=${'Título do filme, dia ' + (i + 1)} value=${m.title} placeholder="Título do filme" onChange=${(e) => updMovie(w.id, m.id, { title: e.target.value })} className=${inputCls} />
+        <div className="flex flex-wrap items-center gap-2">
+          <input id=${'y-' + m.id} aria-label=${'Ano, dia ' + (i + 1)} value=${m.year} inputMode="numeric" placeholder="Ano" onChange=${(e) => updMovie(w.id, m.id, { year: e.target.value })} className=${inputCls + ' !w-20'} />
+          <div className="flex items-center gap-1">
+            <input id=${'d-' + m.id} aria-label=${'Duração em minutos, dia ' + (i + 1)} value=${m.duration} inputMode="numeric" placeholder="min" onChange=${(e) => updMovie(w.id, m.id, { duration: e.target.value })} className=${inputCls + ' !w-20'} />
+            <span className="text-xs text-muted">min</span>
+          </div>
+          <button type="button" aria-pressed=${watched} onClick=${() => updMovie(w.id, m.id, { status: watched ? 'pending' : 'watched' })}
+            className=${'w-28 rounded-xl border px-3 py-2.5 text-sm font-semibold tr ' + (watched ? 'border-acc bg-acc text-bg' : 'border-warn bg-warn-soft text-warn')}>
+            ${watched ? '✓ Assistido' : 'Pendente'}
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <${RatingView} value=${r.rating} />
+          <button type="button" onClick=${() => openMovie(m.id)} className=${btnCls}>Review →</button>
+        </div>
+        <div className="flex justify-end"><${ConfirmTrash} ask="Remover filme?" label="Remover filme" onConfirm=${() => delMovie(w.id, m.id)} /></div>
+      </div>
+    </div>` : null}
+  </li>`;
+}
+
+function WeekCard({ w, s, updWeek, updMovie, addMovie, delMovie, delWeek, openMovie }) {
+  const open = w.open !== false;
+  const [edit, setEdit] = useState(false);
+  const done = w.movies.filter((m) => m.status === 'watched').length;
+  const dates = w.start || w.end ? fmtDate(w.start) + (w.end ? ' a ' + fmtDate(w.end) : '') : '';
+  return html`<li className="card card-hover overflow-hidden">
+    <button type="button" aria-expanded=${open} onClick=${() => updWeek(w.id, { open: !open })} className="relative isolate flex w-full items-center gap-4 overflow-hidden p-4 text-left">
+      ${w.photo ? html`<img src=${w.photo} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full scale-125 object-cover opacity-30 blur-2xl" />` : null}
+      <span className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-transparent via-[#1A2027]/60 to-[#1A2027]" />
+      <${Avatar} photo=${w.photo} name=${w.director} big=${true} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-serif text-[1.7rem] leading-none">${w.director || 'Diretor não definido'}</span>
+        <span className="mt-1.5 block truncate text-sm text-muted">${w.name || 'Semana sem nome'}</span>
+      </span>
+      ${w.movies.length ? html`<span className="chip shrink-0"><span className="text-acc">${done}</span>/${w.movies.length}</span>` : null}
+      <span className=${'rot shrink-0 text-acc ' + (open ? 'rotate-90' : '')} aria-hidden="true"><${Icon} n="chevron" s=${20} /></span>
+    </button>
+    ${open ? html`<div className="space-y-5 border-t border-line p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        ${dates ? html`<span className="rounded-full border border-line bg-field px-3 py-1 font-mono text-xs tabular text-muted">${dates}</span>` : html`<span />`}
+        <button type="button" aria-expanded=${edit} aria-label="Editar semana" title="Editar semana" onClick=${() => setEdit(!edit)} className=${iconBtn + (edit ? ' !border-acc !text-acc' : '')}><${Icon} n="pencil" /></button>
+      </div>
+      ${edit ? html`<div className="space-y-4 rounded-xl border border-line bg-field p-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <${TextField} id=${'w-name-' + w.id} label="Semana" value=${w.name} onChange=${(v) => updWeek(w.id, { name: v })} />
+          <${TextField} id=${'w-dir-' + w.id} label="Diretor" value=${w.director} onChange=${(v) => updWeek(w.id, { director: v })} />
+          <${TextField} id=${'w-start-' + w.id} type="date" label="Início" value=${w.start} onChange=${(v) => updWeek(w.id, { start: v })} />
+          <${TextField} id=${'w-end-' + w.id} type="date" label="Fim" value=${w.end} onChange=${(v) => updWeek(w.id, { end: v })} />
+        </div>
+        <${PhotoPicker} id=${'wp-' + w.id} label="Foto do diretor" shape="round" max=${320} value=${w.photo} empty="Sem foto" addText="Adicionar foto do diretor" changeText="Trocar foto" onChange=${(v) => updWeek(w.id, { photo: v })} />
+      </div>` : null}
+      ${w.movies.length ? html`<${FilmStrip} done=${done} total=${w.movies.length} />` : html`<p className="text-sm text-muted">Nenhum filme ainda. Adicione o primeiro abaixo.</p>`}
+      <ol className="space-y-2">
+        ${w.movies.map((m, i) => html`<${MovieRow} key=${m.id} w=${w} m=${m} i=${i} s=${s} updMovie=${updMovie} delMovie=${delMovie} openMovie=${openMovie} />`)}
+      </ol>
+      <button type="button" aria-label="Adicionar filme" title="Adicionar filme" onClick=${() => addMovie(w.id)} className="flex w-full items-center justify-center rounded-xl border border-dashed border-line py-3.5 text-muted hover:border-acc hover:text-acc tr"><${Icon} n="plus" /></button>
+      <div className="flex justify-end"><${ConfirmTrash} ask="Apagar semana?" label="Excluir semana" onConfirm=${() => delWeek(w.id)} /></div>
+    </div>` : null}
+  </li>`;
+}
+
+function Plan({ s, addWeek, updWeek, updMovie, addMovie, delMovie, delWeek, openMovie }) {
+  const [view, setView] = useState('list');
+  const blank = { name: '', director: '', start: '', end: '', photo: '' };
+  const [nw, setNw] = useState(blank);
+  const seenAll = s.weeks.reduce((a, w) => a + w.movies.filter((m) => m.status === 'watched').length, 0);
+  const submit = (e) => {
+    e.preventDefault();
+    if (!nw.director.trim()) return;
+    addWeek(nw); setNw(blank); setView('list');
+    window.scrollTo(0, 0);
+  };
+  if (view === 'new') {
+    return html`<div className="mx-auto max-w-2xl space-y-4">
+      <button type="button" onClick=${() => setView('list')} className="text-sm text-muted hover:text-fg">← Voltar</button>
+      <h2 className="font-serif text-4xl leading-none">Nova semana de estudo</h2>
+      <form onSubmit=${submit} className="card space-y-4 p-5">
+        <${TextField} id="nw-name" label="Número / Nome da semana" value=${nw.name} onChange=${(v) => setNw({ ...nw, name: v })} placeholder=${'Ex.: Semana ' + (s.weeks.length + 1) + ' — Fevereiro 2027'} />
+        <${TextField} id="nw-dir" label="Diretor" value=${nw.director} onChange=${(v) => setNw({ ...nw, director: v })} placeholder="Ex.: Agnès Varda" />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <${TextField} id="nw-start" type="date" label="Início" value=${nw.start} onChange=${(v) => setNw({ ...nw, start: v })} />
+          <${TextField} id="nw-end" type="date" label="Fim" value=${nw.end} onChange=${(v) => setNw({ ...nw, end: v })} />
+        </div>
+        <${PhotoPicker} id="nw-photo" label="Foto do diretor" shape="round" max=${320} value=${nw.photo} empty="Sem foto" addText="Adicionar foto do diretor" changeText="Trocar foto" onChange=${(v) => setNw({ ...nw, photo: v })} />
+        <button type="submit" disabled=${!nw.director.trim()} className="rounded-xl bg-acc px-5 py-2.5 text-sm font-semibold text-bg hover:brightness-110 disabled:opacity-40">Criar semana</button>
+      </form>
+    </div>`;
+  }
+  return html`<div className="space-y-4">
+    <div className="flex items-end justify-between gap-3">
+      <div>
+        <h2 className="font-serif text-4xl leading-none">Semanas de estudo</h2>
+        <p className="mt-2 font-mono text-xs uppercase tracking-wider text-muted">${s.weeks.length === 1 ? '1 semana' : s.weeks.length + ' semanas'} · ${seenAll} ${seenAll === 1 ? 'filme assistido' : 'filmes assistidos'}</p>
+      </div>
+      <button type="button" aria-label="Nova semana" title="Nova semana" onClick=${() => setView('new')} className="glow inline-flex h-11 w-11 items-center justify-center rounded-xl bg-acc text-bg hover:brightness-110 tr"><${Icon} n="plus" s=${22} /></button>
+    </div>
+    ${s.weeks.length === 0 ? html`<${EmptyState} icon="film" title="Nenhuma semana ainda" text="Toque no + para criar sua primeira semana de estudo e escolher o diretor." />` : null}
+    <ul className="space-y-3">
+      ${s.weeks.map((w) => html`<${WeekCard} key=${w.id} w=${w} s=${s} updWeek=${updWeek} updMovie=${updMovie} addMovie=${addMovie} delMovie=${delMovie} delWeek=${delWeek} openMovie=${openMovie} />`)}
+    </ul>
+  </div>`;
+}
+
+/* ---------- aba 2: review ---------- */
+const REVIEW_TIPS = ['Parágrafo 1: Sobre o que é o filme?', 'Parágrafo 2: Como e quais elementos o diretor usa para contar a história?', 'Parágrafo 3: O que te impactou positiva ou negativamente no filme?'];
+const fixPrompt = (txt) => `Você é um revisor de português do Brasil. Use SEMPRE o mesmo critério: a norma culta padrão da língua portuguesa brasileira (PT-BR), conforme a gramática normativa, o Acordo Ortográfico de 1990 e o VOLP da Academia Brasileira de Letras. Revise o texto abaixo (uma crítica de cinema escrita por uma pessoa) e aponte erros de ortografia, acentuação, pontuação, concordância, regência, crase e gramática, além de marcas de oralidade e abreviações de internet (pra, tá, né, vc), que devem ir para a forma culta. Não reescreva por estilo, não mude o tom nem o sentido, e não altere títulos de filmes ou nomes próprios escritos corretamente.
+
+Responda apenas com um array JSON. Cada item tem estes campos:
+"de": trecho EXATO copiado do texto (de 1 a 6 palavras, com contexto suficiente para aparecer uma só vez),
+"para": o mesmo trecho já corrigido,
+"tipo": uma destas palavras: ortografia, acentuação, pontuação, concordância, regência, crase, gramática,
+"motivo": explicação em até 12 palavras.
+Se não houver erros, responda [].
+
+TEXTO:
+"""
+${txt}
+"""`;
+
+/* PURE:START */
+const KIND = {
+  ortografia: { label: 'Ortografia', color: '#FF6B6B' },
+  gramatica: { label: 'Gramática', color: '#FF8000' },
+  pontuacao: { label: 'Pontuação', color: '#5CB8FF' },
+  estilo: { label: 'Estilo', color: '#C39BFF' },
+  repeticao: { label: 'Repetição', color: '#FFD23F' }
+};
+const STOP = new Set(('para como mais mas pelo pela pelos pelas uma uns umas que com por dos das nos nas num numa nem seu sua seus suas essa esse essas esses esta este estas estes isso isto aquele aquela aqueles aquelas entre sobre sendo tem têm foi era eram são ser está estão até onde quando porque pois muito muita muitos muitas também ainda cada outro outra outros outras todo toda todos todas depois antes sempre nunca mesmo mesma já ele ela eles elas então assim apenas embora portanto durante através havia tinha tinham fazer pode podem ficar fica mesmo tudo nada algo alguém ninguém qual quais quem cujo cuja pois porém contudo entanto desde logo sem sob tanto tanta quanto quanta ali aqui lá aí hoje ontem agora').split(' '));
+const stem = (w) => { const l = w.toLowerCase(); return l.length > 4 && l.endsWith('s') ? l.slice(0, -1) : l; };
+const DOMAIN = new Set(['filme', 'filmes', 'diretor', 'diretora', 'personagem', 'personagens', 'história', 'cena', 'cenas', 'cinema', 'ator', 'atriz'].map(stem));
+
+function localIssues(text, film) {
+  const out = [];
+  let m;
+  const dup = /(^|[^\p{L}\d])([\p{L}]+)([ \t]+)\2(?![\p{L}\d])/giu;
+  while ((m = dup.exec(text))) {
+    if (m[2].toLowerCase() === 'a') continue;
+    out.push({ offset: m.index + m[1].length, length: m[0].length - m[1].length, kind: 'gramatica', message: 'Palavra repetida em sequência: "' + m[2] + '".', replacements: [m[2]] });
+  }
+  const dbl = /(\S)([ \t]{2,})/g;
+  while ((m = dbl.exec(text))) out.push({ offset: m.index + 1, length: m[2].length, kind: 'pontuacao', message: 'Espaço duplo.', replacements: [' '] });
+  const before = /(\S)( +)([,;:!?])/g;
+  while ((m = before.exec(text))) out.push({ offset: m.index + 1, length: m[2].length + 1, kind: 'pontuacao', message: 'Não há espaço antes deste sinal de pontuação.', replacements: [m[3]] });
+  const after = /([,;:!?])(?=[\p{L}])/gu;
+  while ((m = after.exec(text))) out.push({ offset: m.index, length: 1, kind: 'pontuacao', message: 'Falta um espaço depois deste sinal de pontuação.', replacements: [m[1] + ' '] });
+
+  const ignore = new Set();
+  ((film || '').toLowerCase().match(/[\p{L}]{3,}/gu) || []).forEach((w) => ignore.add(stem(w)));
+  const by = new Map();
+  const re = /[\p{L}]{4,}/gu;
+  while ((m = re.exec(text))) {
+    const low = m[0].toLowerCase();
+    if (STOP.has(low)) continue;
+    const k = stem(low);
+    if (ignore.has(k)) continue;
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push({ offset: m.index, length: m[0].length, w: m[0] });
+  }
+  by.forEach((list, k) => {
+    const need = DOMAIN.has(k) ? 5 : 3;
+    if (list.length < need) return;
+    list.slice(1).forEach((x) => out.push({ offset: x.offset, length: x.length, kind: 'repeticao', word: k, message: '"' + x.w.toLowerCase() + '" aparece ' + list.length + ' vezes no texto. Troque por outra palavra ou reescreva a frase.', replacements: [] }));
+  });
+  return out.concat(normaIssues(text));
+}
+
+const NB = '(^|[^\\p{L}\\d])';
+const NE = '(?![\\p{L}\\d])';
+const matchCase = (orig, rep) => (orig[0] !== orig[0].toLowerCase() ? rep.charAt(0).toUpperCase() + rep.slice(1) : rep);
+const NORMA = [
+  { re: NB + '(pra|pro|pros|pras)' + NE, kind: 'estilo', rep: (x) => ({ pra: 'para', pro: 'para o', pros: 'para os', pras: 'para as' })[x.toLowerCase()], msg: (x, r) => 'Forma oral. Na norma culta, escreva "' + r + '".' },
+  { re: NB + '(tá|tô|tava|tavam)' + NE, kind: 'estilo', rep: (x) => ({ tá: 'está', tô: 'estou', tava: 'estava', tavam: 'estavam' })[x.toLowerCase()], msg: (x, r) => 'Forma oral. Na norma culta, escreva "' + r + '".' },
+  { re: NB + '(vc|vcs|tbm|tb)' + NE, kind: 'estilo', rep: (x) => ({ vc: 'você', vcs: 'vocês', tbm: 'também', tb: 'também' })[x.toLowerCase()], msg: (x, r) => 'Abreviação de internet. Na norma culta, escreva "' + r + '".' },
+  { re: NB + '(né)' + NE, kind: 'estilo', rep: () => 'não é', msg: () => 'Marca de oralidade. Na escrita culta, use "não é" ou reformule a frase.' },
+  { re: NB + '(a[ \\t]+nível[ \\t]+de)' + NE, kind: 'gramatica', rep: () => 'em nível de', msg: () => '"A nível de" não é recomendado na norma culta. Use "em nível de" ou "no âmbito de".' },
+  { re: NB + '(haja[ \\t]+visto)' + NE, kind: 'gramatica', rep: () => 'haja vista', msg: () => 'A expressão correta é "haja vista".' },
+  { re: NB + '(houveram)' + NE, kind: 'gramatica', rep: () => 'houve', msg: () => 'O verbo "haver" no sentido de "existir" é impessoal: fica no singular ("houve").' },
+  { re: NB + '(assist(?:i|iu|imos|iram|e|em|ir|indo|ido|o)[ \\t]+(?:o|os))' + NE, kind: 'gramatica', rep: (x) => x.replace(/(o|os)$/i, (a) => (a.toLowerCase() === 'o' ? 'ao' : 'aos')), msg: () => 'Na norma culta, "assistir" no sentido de ver exige a preposição "a": "assistir ao filme".' },
+  { re: NB + '(entre[ \\t]+eu)(?=[ \\t]+e[ \\t])', kind: 'gramatica', rep: (x) => x.replace(/eu$/i, 'mim'), msg: () => 'Depois de preposição se usa "mim": "entre mim e ...".' },
+  { re: NB + '(cuj[oa]s?[ \\t]+(?:o|a|os|as))' + NE, kind: 'gramatica', rep: (x) => x.replace(/[ \\t]+(o|a|os|as)$/i, ''), msg: () => 'Depois de "cujo/cuja" não se usa artigo.' }
+];
+function normaIssues(text) {
+  const out = [];
+  NORMA.forEach((rule) => {
+    const re = new RegExp(rule.re, 'giu');
+    let m;
+    while ((m = re.exec(text))) {
+      const target = m[2];
+      const rep = matchCase(target, rule.rep(target));
+      if (!rep || rep === target) continue;
+      out.push({ offset: m.index + m[1].length, length: target.length, kind: rule.kind, message: rule.msg(target, rep), replacements: [rep] });
+    }
+  });
+  return out;
+}
+
+function mergeIssues(remote, local) {
+  const ok = [];
+  remote.concat(local).forEach((it) => {
+    if (!(it.length > 0)) return;
+    if (ok.some((o) => it.offset < o.offset + o.length && o.offset < it.offset + it.length)) return;
+    ok.push(it);
+  });
+  return ok.sort((a, b) => a.offset - b.offset).map((it, k) => ({ ...it, id: 'i' + k }));
+}
+
+function applyReplacement(text, issues, id, rep) {
+  const it = issues.find((x) => x.id === id);
+  if (!it) return { text, issues };
+  const delta = rep.length - it.length;
+  return {
+    text: text.slice(0, it.offset) + rep + text.slice(it.offset + it.length),
+    issues: issues.filter((x) => x.id !== id).map((x) => (x.offset > it.offset ? { ...x, offset: x.offset + delta } : x))
+  };
+}
+
+function applyAll(text, issues) {
+  let st = { text, issues };
+  issues.slice().sort((a, b) => b.offset - a.offset).forEach((it) => {
+    if (it.replacements && it.replacements.length) st = applyReplacement(st.text, st.issues, it.id, it.replacements[0]);
+  });
+  return st;
+}
+
+function segmentsOf(text, issues) {
+  const out = []; let pos = 0;
+  issues.slice().sort((a, b) => a.offset - b.offset).forEach((it) => {
+    if (it.offset > pos) out.push({ t: text.slice(pos, it.offset) });
+    out.push({ t: text.slice(it.offset, it.offset + it.length), it });
+    pos = it.offset + it.length;
+  });
+  if (pos < text.length) out.push({ t: text.slice(pos) });
+  return out;
+}
+
+function ltKind(m) {
+  const t = (m.rule && m.rule.issueType) || '';
+  const c = (m.rule && m.rule.category && m.rule.category.id) || '';
+  if (t === 'misspelling' || c === 'TYPOS' || c === 'CASING') return 'ortografia';
+  if (c === 'PUNCTUATION' || c === 'TYPOGRAPHY' || t === 'typographical') return 'pontuacao';
+  if (t === 'style' || c === 'STYLE' || c === 'REDUNDANCY' || c === 'COLLOQUIALISMS') return 'estilo';
+  return 'gramatica';
+}
+
+function fromLT(text, matches) {
+  return (matches || []).map((m) => ({
+    offset: m.offset, length: m.length, kind: ltKind(m),
+    message: m.message || m.shortMessage || 'Possível erro.',
+    replacements: (m.replacements || []).map((r) => r.value).filter((v) => typeof v === 'string' && v !== text.slice(m.offset, m.offset + m.length)).slice(0, 5)
+  }));
+}
+
+function fromSample(text, items) {
+  const used = new Set(); const out = [];
+  items.forEach((x) => {
+    if (!x || typeof x.de !== 'string' || typeof x.para !== 'string' || !x.de || x.de === x.para) return;
+    let from = 0; let i = text.indexOf(x.de, from);
+    while (i >= 0 && used.has(i)) { from = i + 1; i = text.indexOf(x.de, from); }
+    if (i < 0) return;
+    used.add(i);
+    const tp = String(x.tipo || '').toLowerCase();
+    const kind = /ortogr|acent/.test(tp) ? 'ortografia' : /pontu/.test(tp) ? 'pontuacao' : 'gramatica';
+    out.push({ offset: i, length: x.de.length, kind, message: x.motivo || 'Possível erro.', replacements: [x.para] });
+  });
+  return out;
+}
+/* PURE:END */
+
+async function ltCheck(text) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const res = await fetch('https://api.languagetool.org/v2/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: new URLSearchParams({ text, language: 'pt-BR', motherTongue: 'pt-BR', level: 'picky' }),
+      signal: ctl.signal
+    });
+    if (!res.ok) { const e = new Error('http'); e.status = res.status; throw e; }
+    const j = await res.json();
+    return fromLT(text, j.matches);
+  } finally { clearTimeout(timer); }
+}
+
+const repLabel = (r) => (r === '' ? 'Remover' : r.trim() === '' ? 'Um espaço' : r);
+
+function Review({ s, goReview, setReview }) {
+  const id = s.reviewId && (s.reviewId === 'free' || findMovie(s, s.reviewId)) ? s.reviewId : 'free';
+  const r = (s.reviews || {})[id] || {};
+  const text = r.text || '';
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const [sample, setSample] = useState(null);
+  const [mode, setMode] = useState('edit');
+  const [busy, setBusy] = useState(false);
+  const [issues, setIssues] = useState([]);
+  const [note, setNote] = useState('');
+  const [openId, setOpenId] = useState(null);
+  const [pos, setPos] = useState({ left: 0, top: 0, w: 280 });
+  const [tip, setTip] = useState(false);
+  const boxRef = useRef(null);
+
+  useEffect(() => {
+    let on = true;
+    try {
+      if (window.claude && window.claude.use) window.claude.use('sample').then((x) => { if (on && x) setSample(() => x); }).catch(() => {});
+    } catch (e) {}
+    return () => { on = false; };
+  }, []);
+  useEffect(() => { setMode('edit'); setIssues([]); setNote(''); setOpenId(null); }, [id]);
+  useEffect(() => {
+    if (mode !== 'fix') return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setOpenId(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mode]);
+
+  const run = async () => {
+    const src = text;
+    if (!src.trim()) return;
+    const chunk = src.slice(0, 20000);
+    setBusy(true); setNote(''); setOpenId(null);
+    let remote = []; const notes = [];
+    try {
+      remote = await ltCheck(chunk);
+    } catch (e) {
+      let done = false;
+      if (sample) {
+        try {
+          const out = await sample.json(fixPrompt(chunk), { modelTier: 'quick' });
+          remote = fromSample(chunk, Array.isArray(out) ? out : []); done = true;
+        } catch (e2) {}
+      }
+      if (!done) notes.push(e && e.status === 429 ? 'Muitas revisões seguidas. Aguarde um minuto e tente de novo. Por enquanto, só repetições e erros de digitação.' : 'Não consegui falar com o revisor online (precisa de internet). Por enquanto, só repetições e erros de digitação.');
+    }
+    if (src.length > 20000) notes.push('Foram revisadas só as primeiras 20.000 letras.');
+    setIssues(mergeIssues(remote, localIssues(src, r.film)));
+    setNote(notes.join(' '));
+    setMode('fix'); setBusy(false);
+  };
+
+  const fixOne = (it, rep) => {
+    const st = applyReplacement(text, issues, it.id, rep);
+    setReview(id, { text: st.text }); setIssues(st.issues); setOpenId(null);
+  };
+  const fixEvery = () => {
+    const st = applyAll(text, issues);
+    setReview(id, { text: st.text }); setIssues(st.issues); setOpenId(null);
+  };
+  const dismiss = (it, allSame) => {
+    setIssues(issues.filter((x) => (allSame && it.word ? x.word !== it.word : x.id !== it.id)));
+    setOpenId(null);
+  };
+  const clickMark = (e, it) => {
+    e.stopPropagation();
+    const b = e.currentTarget; const box = boxRef.current;
+    if (!box) return;
+    const w = Math.min(300, box.clientWidth);
+    setPos({ left: Math.max(0, Math.min(b.offsetLeft, box.clientWidth - w)), top: b.offsetTop + b.offsetHeight + 8, w });
+    setOpenId(openId === it.id ? null : it.id);
+  };
+
+  const open = issues.find((x) => x.id === openId);
+  const counts = {}; issues.forEach((x) => { counts[x.kind] = (counts[x.kind] || 0) + 1; });
+  const fixable = issues.filter((x) => x.replacements && x.replacements.length).length;
+
+  return html`<section className="card mx-auto max-w-3xl space-y-4 p-5" aria-label="Review">
+    <div className="flex flex-wrap items-center gap-2">
+      <label htmlFor="rv-sel" className="text-sm text-muted">Review de</label>
+      <select id="rv-sel" value=${id} onChange=${(e) => goReview(e.target.value)} className=${inputCls + ' min-w-0 flex-1 !w-auto'}>
+        <option value="free">Rascunho avulso</option>
+        ${s.weeks.map((w) => html`<optgroup key=${w.id} label=${w.name + ' · ' + w.director}>
+          ${w.movies.map((m, i) => html`<option key=${m.id} value=${m.id}>Dia ${i + 1} — ${m.title || 'Sem título'}</option>`)}
+        </optgroup>`)}
+      </select>
+      <button type="button" aria-expanded=${tip} aria-label="Dica" title="Dica" onClick=${() => setTip(!tip)} className=${iconBtn + (tip ? ' !border-warn !bg-warn-soft !text-warn' : ' text-muted hover:text-warn')}><${Icon} n="bulb" /></button>
+    </div>
+    ${tip ? html`<div className="rounded-xl border border-line bg-field p-4 text-sm">
+      <p className="mb-1 text-muted">Ao escrever sua review, pense em:</p>
+      <ul className="list-disc space-y-1 pl-5">${REVIEW_TIPS.map((x) => html`<li key=${x}>${x}</li>`)}</ul>
+    </div>` : null}
+    <div>
+      <label htmlFor="rv-film" className="sr-only">Nome do filme e ano</label>
+      <input id="rv-film" value=${r.film || ''} placeholder="Nome do filme - ano de lançamento" spellCheck=${true} lang="pt-BR" onChange=${(e) => setReview(id, { film: e.target.value })} className=${inputCls + ' font-display text-xl'} />
+    </div>
+    <div>
+      <p className="lbl mb-2">Nota</p>
+      <${Stars} value=${r.rating || 0} onChange=${(v) => setReview(id, { rating: v })} />
+    </div>
+
+    ${mode === 'edit' ? html`<div>
+      <label htmlFor="rv-text" className="sr-only">Texto da review</label>
+      <textarea id="rv-text" rows="16" value=${text} readOnly=${busy} spellCheck=${true} lang="pt-BR" onChange=${(e) => setReview(id, { text: e.target.value })} className=${inputCls + ' resize-y leading-7'} />
+    </div>
+    <div className="flex flex-wrap items-center gap-3">
+      <${CopyButton} getText=${() => text} label="Copiar review" />
+      <button type="button" disabled=${busy || !text.trim()} onClick=${run} className=${btnCls + ' flex items-center gap-2 !py-2.5 disabled:opacity-40'}>
+        ${busy ? html`<span className="spin inline-block h-4 w-4 rounded-full border-2 border-current border-t-transparent" />` : html`<${Icon} n="spell" s=${18} />`}${busy ? 'Revisando…' : 'Corrigir'}
+      </button>
+      <span className="font-mono text-xs tabular text-muted">${words} palavras · ${text.length} caracteres</span>
+    </div>
+    <p className="text-xs text-muted">Critério da correção: norma culta padrão do português do Brasil. Ao corrigir, o texto é enviado ao LanguageTool para a revisão.</p>` : html`<div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        ${issues.length === 0 ? html`<span className="rounded-full border border-acc bg-acc-soft px-3 py-1 text-sm font-medium text-acc">Nenhum erro encontrado</span>` : Object.keys(KIND).filter((k) => counts[k]).map((k) => html`<span key=${k} className="flex items-center gap-1.5 rounded-full border border-line bg-field px-3 py-1 text-xs">
+          <span className="h-2.5 w-2.5 rounded-full" style=${{ background: KIND[k].color }} />${KIND[k].label}<span className="font-mono tabular text-muted">${counts[k]}</span></span>`)}
+      </div>
+      ${issues.length ? html`<p className="text-xs text-muted">Toque em um trecho destacado para ver a correção.</p>` : null}
+      <div ref=${boxRef} onClick=${(e) => { if (!e.target.closest('button')) setOpenId(null); }} style=${{ paddingBottom: open ? '11rem' : undefined }}
+        className="relative min-h-[14rem] whitespace-pre-wrap break-words rounded-xl border border-line bg-field p-4 leading-8">
+        ${segmentsOf(text, issues).map((p, k) => (p.it
+          ? html`<button key=${k} type="button" onClick=${(e) => clickMark(e, p.it)} className=${'mk mk-' + p.it.kind + (p.it.id === openId ? ' on' : '')}>${p.t}</button>`
+          : html`<span key=${k}>${p.t}</span>`))}
+        ${open ? html`<div role="dialog" aria-label="Sugestão de correção" onClick=${(e) => e.stopPropagation()} style=${{ left: pos.left + 'px', top: pos.top + 'px', width: pos.w + 'px' }}
+          className="absolute z-20 space-y-2 rounded-xl border border-line bg-panel-2 p-3 text-sm leading-normal shadow-2xl">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-xs font-semibold"><span className="h-2.5 w-2.5 rounded-full" style=${{ background: KIND[open.kind].color }} />${KIND[open.kind].label}</span>
+            <button type="button" aria-label="Fechar" onClick=${() => setOpenId(null)} className="text-muted hover:text-fg"><${Icon} n="x" s=${16} /></button>
+          </div>
+          <p className="text-muted">${open.message}</p>
+          ${open.replacements.length ? html`<div className="flex flex-wrap gap-2">${open.replacements.map((rp, k) => html`<button key=${k} type="button" onClick=${() => fixOne(open, rp)}
+            className="rounded-lg border border-acc bg-acc-soft px-3 py-1.5 font-semibold text-acc hover:bg-acc hover:text-bg tr">${repLabel(rp)}</button>`)}</div>` : html`<p className="text-xs text-muted">Sem sugestão automática. Escreva a frase de outro jeito.</p>`}
+          <div className="flex flex-wrap gap-3 text-xs">
+            <button type="button" onClick=${() => dismiss(open, false)} className="text-muted underline hover:text-fg">Ignorar</button>
+            ${open.word ? html`<button type="button" onClick=${() => dismiss(open, true)} className="text-muted underline hover:text-fg">Ignorar esta palavra</button>` : null}
+          </div>
+        </div>` : null}
+      </div>
+      ${note ? html`<p className="text-sm text-warn">${note}</p>` : null}
+      <div className="flex flex-wrap items-center gap-2">
+        ${fixable > 0 ? html`<button type="button" onClick=${fixEvery} className="rounded-xl bg-acc px-4 py-2.5 text-sm font-semibold text-bg hover:brightness-110 tr">Aplicar todas (${fixable})</button>` : null}
+        <${CopyButton} getText=${() => text} label="Copiar review" />
+        <button type="button" onClick=${run} disabled=${busy} className=${btnCls + ' disabled:opacity-40'}>${busy ? 'Revisando…' : 'Corrigir de novo'}</button>
+        <button type="button" onClick=${() => { setMode('edit'); setOpenId(null); }} className=${btnCls}>Voltar a editar</button>
+        <span className="font-mono text-xs tabular text-muted">${words} palavras · ${text.length} caracteres</span>
+      </div>
+    </div>`}
+  </section>`;
+}
+
+/* ---------- aba 3: diretores ---------- */
+const DIR_TOPICS = ['A assinatura: O que se repete e de que forma?', 'Pontos fortes: O que mais te agradou?', 'Pontos fracos: O que menos te agradou?', 'Filme com mais característica do diretor', 'Filme que mais se difere dele'];
+const dirKey = (n) => (n || '').trim().toLowerCase();
+function groupDirectors(weeks) {
+  const map = new Map();
+  weeks.forEach((w) => {
+    const k = dirKey(w.director); if (!k) return;
+    const g = map.get(k) || { key: k, name: w.director.trim(), photo: '', dates: [], weeks: [] };
+    if (!g.photo && w.photo) g.photo = w.photo;
+    if (w.start) g.dates.push(w.start);
+    if (w.end) g.dates.push(w.end);
+    g.weeks.push(w); map.set(k, g);
+  });
+  return [...map.values()];
+}
+function DirTip() {
+  const [on, setOn] = useState(false);
+  return html`<div className="space-y-2">
+    <div className="flex items-center gap-2">
+      <h2 className="font-serif text-4xl leading-none">Diretores</h2>
+      <button type="button" aria-expanded=${on} aria-label="Dica" title="Dica" onClick=${() => setOn(!on)} className=${iconBtn + (on ? ' !border-warn !bg-warn-soft !text-warn' : ' text-muted hover:text-warn')}><${Icon} n="bulb" /></button>
+    </div>
+    ${on ? html`<div className="rounded-xl border border-line bg-field p-4 text-sm">
+      <p className="mb-1 text-muted">Ao escrever sobre cada diretor, pense em:</p>
+      <ul className="list-disc space-y-1 pl-5">${DIR_TOPICS.map((x) => html`<li key=${x}>${x}</li>`)}</ul>
+    </div>` : null}
+  </div>`;
+}
+function Directors({ s, setDir }) {
+  const groups = groupDirectors(s.weeks);
+  if (!groups.length) return html`<${EmptyState} icon="film" title="Nenhum diretor ainda" text="Os diretores aparecem aqui quando você cria uma semana em Planejamento." />`;
+  return html`<div className="space-y-4">
+    <${DirTip} />
+    <ul className="space-y-3">
+      ${groups.map((g) => {
+        const d = (s.directors || {})[g.key] || {};
+        const open = d.open === true;
+        const sorted = g.dates.slice().sort();
+        const period = sorted.length ? (sorted[0] === sorted[sorted.length - 1] ? fmtDate(sorted[0]) : fmtDate(sorted[0]) + ' a ' + fmtDate(sorted[sorted.length - 1])) : 'Sem datas';
+        const id = 'dir-' + g.key.replace(/[^a-z0-9]+/g, '-');
+        const all = g.weeks.flatMap((w) => w.movies);
+        const seen = all.filter((m) => m.status === 'watched').length;
+        const rs = all.map((m) => ((s.reviews || {})[m.id] || {}).rating).filter(Boolean);
+        const avg = rs.length ? rs.reduce((a, b) => a + b, 0) / rs.length : 0;
+        return html`<li key=${g.key} className="card card-hover overflow-hidden">
+          <button type="button" aria-expanded=${open} onClick=${() => setDir(g.key, { open: !open })} className="relative isolate flex w-full items-center gap-4 overflow-hidden p-4 text-left">
+            ${g.photo ? html`<img src=${g.photo} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full scale-125 object-cover opacity-30 blur-2xl" />` : null}
+            <span className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-transparent via-[#1A2027]/60 to-[#1A2027]" />
+            <${Avatar} photo=${g.photo} name=${g.name} big=${true} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-serif text-[1.7rem] leading-none">${g.name}</span>
+              <span className="mt-2 flex flex-wrap items-center gap-1.5">
+                <span className="chip">${period}</span>
+                ${all.length ? html`<span className="chip">${seen}/${all.length} filmes</span>` : null}
+                ${avg ? html`<span className="chip !border-acc/40 !text-acc">★ ${avg.toFixed(1)}</span>` : null}
+              </span>
+            </span>
+            <span className=${'rot shrink-0 text-acc ' + (open ? 'rotate-90' : '')} aria-hidden="true"><${Icon} n="chevron" s=${20} /></span>
+          </button>
+          ${open ? html`<div className="space-y-3 border-t border-line p-4">
+            ${g.weeks.length > 1 ? html`<p className="text-xs text-muted">${g.weeks.length} semanas: ${g.weeks.map((w) => w.name).join(' · ')}</p>` : html`<p className="text-xs text-muted">${g.weeks[0].name}</p>`}
+            <label htmlFor=${id} className="sr-only">Anotações sobre ${g.name}</label>
+            <textarea id=${id} rows="12" value=${d.text || ''} onChange=${(e) => setDir(g.key, { text: e.target.value })} className=${inputCls + ' resize-y leading-relaxed'} />
+          </div>` : null}
+        </li>`;
+      })}
+    </ul>
+  </div>`;
+}
+
+/* ---------- backup ---------- */
+function Backup({ s, onClose, onImport }) {
+  const json = JSON.stringify({ app: 'cinestudy', version: 1, exportedAt: new Date().toISOString(), data: { weeks: s.weeks, reviews: s.reviews, directors: s.directors || {} } }, null, 2);
+  const [txt, setTxt] = useState('');
+  const [msg, setMsg] = useState('');
+  const [armed, setArmed] = useState(false);
+  const run = (raw) => {
+    try {
+      const o = JSON.parse(raw); const d = o.data || o;
+      if (!d || !Array.isArray(d.weeks)) throw new Error('x');
+      onImport({ weeks: d.weeks.map((w) => ({ ...w, movies: Array.isArray(w.movies) ? w.movies : [] })), reviews: d.reviews || (d.review ? { free: d.review } : {}), directors: d.directors || {} });
+      onClose();
+    } catch (err) { setMsg('Backup inválido. Cole o JSON completo exportado pelo CineStudy.'); setArmed(false); }
+  };
+  const fromFile = (ev) => {
+    const f = ev.target.files && ev.target.files[0]; if (!f) return;
+    const r = new FileReader(); r.onload = () => { setTxt(String(r.result)); setMsg('Arquivo carregado. Confirme a importação abaixo.'); }; r.readAsText(f);
+  };
+  return html`<div className="fixed inset-0 z-20 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Backup">
+    <div className="max-h-[92vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-t-xl border border-line bg-bg p-5 sm:rounded-xl">
+      <div className="flex items-center justify-between">
+        <h2 className="font-display text-xl font-bold">Backup (JSON)</h2>
+        <button type="button" aria-label="Fechar" title="Fechar" onClick=${onClose} className=${iconBtn}><${Icon} n="x" /></button>
+      </div>
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Exportar</p>
+        <p className="text-sm text-muted">Copie o JSON e guarde no seu app de notas ou em um arquivo .json. O navegador pode apagar os dados locais, então vale repetir de vez em quando.</p>
+        <textarea id="bk-out" readOnly rows="5" value=${json} onFocus=${(e) => e.target.select()} className=${inputCls + ' font-mono text-xs'} />
+        <${CopyButton} getText=${() => json} label="Copiar backup" />
+      </div>
+      <div className="space-y-2 border-t border-line pt-4">
+        <p className="text-sm font-medium">Importar</p>
+        <input id="bk-file" type="file" accept=".json,application/json" onChange=${fromFile} className="block w-full text-sm text-muted file:mr-3 file:rounded-md file:border file:border-line file:bg-panel file:px-3 file:py-1.5 file:text-fg" />
+        <textarea id="bk-in" rows="5" value=${txt} onChange=${(e) => { setTxt(e.target.value); setArmed(false); setMsg(''); }} placeholder="…ou cole aqui o JSON do backup" className=${inputCls + ' font-mono text-xs'} />
+        ${msg ? html`<p className="text-sm text-warn">${msg}</p>` : null}
+        ${armed
+          ? html`<div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-muted">Isso substitui todos os dados atuais.</span>
+              <button type="button" onClick=${() => run(txt)} className="rounded-md bg-warn px-3 py-1.5 font-semibold text-bg">Substituir tudo</button>
+              <button type="button" onClick=${() => setArmed(false)} className=${btnCls}>Cancelar</button></div>`
+          : html`<button type="button" disabled=${!txt.trim()} onClick=${() => setArmed(true)} className=${btnCls + ' disabled:opacity-40'}>Importar backup</button>`}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---------- app ---------- */
+function App() {
+  const [s, setS] = useState(load);
+  const [ok, setOk] = useState(true);
+  const [backup, setBackup] = useState(false);
+  useEffect(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(s)); setOk(true); } catch (e) { setOk(false); }
+  }, [s]);
+
+  const set = (patch) => setS((p) => ({ ...p, ...patch }));
+  const updWeek = (id, patch) => setS((p) => ({ ...p, weeks: p.weeks.map((w) => (w.id === id ? { ...w, ...patch } : w)) }));
+  const updMovie = (wid, mid, patch) => setS((p) => ({ ...p, weeks: p.weeks.map((w) => (w.id !== wid ? w : { ...w, movies: w.movies.map((m) => (m.id === mid ? { ...m, ...patch } : m)) })) }));
+  const addMovie = (wid) => setS((p) => ({ ...p, weeks: p.weeks.map((w) => (w.id !== wid ? w : { ...w, movies: [...w.movies, { id: uid(), title: '', year: '', duration: '', status: 'pending', open: true }] })) }));
+  const delMovie = (wid, mid) => setS((p) => { const reviews = { ...(p.reviews || {}) }; delete reviews[mid]; return { ...p, reviews, weeks: p.weeks.map((w) => (w.id !== wid ? w : { ...w, movies: w.movies.filter((m) => m.id !== mid) })) }; });
+  const setDir = (key, patch) => setS((p) => ({ ...p, directors: { ...(p.directors || {}), [key]: { ...((p.directors || {})[key] || {}), ...patch } } }));
+  const setReview = (id, patch) => setS((p) => ({ ...p, reviews: { ...(p.reviews || {}), [id]: { ...((p.reviews || {})[id] || {}), ...patch } } }));
+  const addWeek = (data) => setS((p) => ({ ...p, weeks: [...p.weeks, blankWeek(p.weeks.length + 1, data)] }));
+  const delWeek = (id) => setS((p) => {
+    const gone = p.weeks.find((w) => w.id === id);
+    const reviews = { ...(p.reviews || {}) }; if (gone) gone.movies.forEach((m) => delete reviews[m.id]);
+    return { ...p, weeks: p.weeks.filter((w) => w.id !== id), reviews };
+  });
+  const goReview = (id) => setS((p) => {
+    if (id === 'free') return { ...p, tab: 'review', reviewId: 'free' };
+    const hit = findMovie(p, id); const r = (p.reviews || {})[id] || {};
+    const film = r.film || (hit && hit.m.title ? hit.m.title + (hit.m.year ? ' - ' + hit.m.year : '') : '');
+    return { ...p, tab: 'review', reviewId: id, reviews: { ...(p.reviews || {}), [id]: { ...r, film } } };
+  });
+  const importAll = (d) => setS({ ...d, reviewId: 'free', tab: 'plan' });
+
+  const tabs = [['plan', 'Planejamento'], ['review', 'Review'], ['dir', 'Diretores']];
+  return html`<div className="mx-auto max-w-6xl">
+    <header className="hdr pt-4">
+      <div className="flex items-center justify-between gap-3 pb-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-acc-soft text-acc"><${Icon} n="film" s=${22} /></span>
+          <div className="min-w-0">
+            <h1 className="font-serif text-[1.7rem] italic leading-none tracking-tight">Cine<span className="text-acc">Study</span></h1>
+            <p className="truncate font-mono text-[10px] uppercase tracking-[.18em] text-muted">Rotina de Diretores</p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          <span className=${'flex items-center gap-1.5 text-xs ' + (ok ? 'text-muted' : 'text-warn')}>
+            <span className=${'h-2 w-2 rounded-full ' + (ok ? 'bg-acc' : 'bg-warn')} />${ok ? html`Salvo<span className="hidden sm:inline"> automaticamente</span>` : 'Sem armazenamento local, faça backup'}
+          </span>
+          <button type="button" onClick=${() => setBackup(true)} className=${btnCls}>Backup</button>
+        </div>
+      </div>
+      <nav className="flex w-full gap-1 rounded-2xl border border-line bg-field p-1 sm:w-fit" role="tablist" aria-label="Seções">
+        ${tabs.map(([k, label]) => html`<button key=${k} type="button" role="tab" aria-selected=${s.tab === k} onClick=${() => set({ tab: k })}
+          className=${'flex-1 rounded-xl px-4 py-2 text-sm font-medium tr sm:flex-none ' + (s.tab === k ? 'bg-acc-soft text-acc' : 'text-muted hover:text-fg')}>
+          ${label}
+        </button>`)}
+      </nav>
+      <div className="perf mt-3" />
+    </header>
+    <main key=${s.tab} className="rise pt-6">
+      ${s.tab === 'plan' ? html`<${Plan} s=${s} addWeek=${addWeek} updWeek=${updWeek} updMovie=${updMovie} addMovie=${addMovie} delMovie=${delMovie} delWeek=${delWeek} openMovie=${goReview} />` : null}
+      ${s.tab === 'dir' ? html`<${Directors} s=${s} setDir=${setDir} />` : null}
+      ${s.tab === 'review' ? html`<${Review} s=${s} goReview=${goReview} setReview=${setReview} />` : null}
+    </main>
+    ${backup ? html`<${Backup} s=${s} onClose=${() => setBackup(false)} onImport=${importAll} />` : null}
+  </div>`;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);
+</script>
+</body>
+</html>
