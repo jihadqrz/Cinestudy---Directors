@@ -34,8 +34,6 @@ tailwind.config = {
 };
 </script>
 <style>
-/* Layout: sticky slate-style header with three tabs, content in a centered 72rem column;
-   Diário and Dossiê split into form + side panel on wide screens. Single dark look, as requested. */
 :root {
   --bg: #14181C;
   --panel: #1A2027;
@@ -51,7 +49,7 @@ tailwind.config = {
   --warn-soft: rgba(255, 128, 0, .14);
   color-scheme: dark;
 }
-html, body { background: var(--bg); }
+html, body { background: var(--bg); overflow-x: hidden; }
 body {
   margin: 0;
   background-color: var(--bg);
@@ -94,7 +92,7 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-in
 .glow { box-shadow: 0 0 18px -4px rgba(0, 224, 84, .6); }
 .rot { display: inline-flex; transition: transform .2s; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: no-preference) { .rise { animation: rise .35s ease both; } }
+@media (prefers-reduced-motion: no-preference) { .rise { animation: rise .28s ease both; } }
 .mk { all: unset; cursor: pointer; white-space: pre-wrap; border-radius: 4px; padding: 1px 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .mk:focus-visible, .mk.on { outline: 2px solid var(--fg); outline-offset: 1px; }
 .mk-ortografia { background: linear-gradient(to top, #FF6B6B 0 2px, transparent 2px), rgba(255, 107, 107, .20); }
@@ -107,7 +105,6 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-in
 </style>
 
 <script>
-/* Manifesto do app: usa cinestudy.jpg (na mesma pasta deste arquivo) como ícone da tela inicial */
 (function () {
   try {
     var base = new URL('.', location.href).href;
@@ -157,8 +154,6 @@ function blankWeek(n, data) {
 
 /* ---------- utilitários ---------- */
 const fmtDate = (d) => { if (!d) return ''; const p = d.split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : d; };
-const clean = (s) => (s || '').trim().replace(/[.\s]+$/, '');
-const ratingStr = (n) => (n ? Number(n).toFixed(1) : '');
 
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
@@ -185,7 +180,9 @@ const ICONS = {
   film: ['M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z', 'M7 5v14', 'M17 5v14', 'M3 9h4', 'M3 15h4', 'M17 9h4', 'M17 15h4'],
   chevron: ['M9 6l6 6-6 6'],
   spell: ['M4 18l5-12 5 12', 'M5.8 14h6.4', 'M16 15l2.5 2.5L22 12'],
-  bulb: ['M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5', 'M9 18h6', 'M10 22h4']
+  bulb: ['M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5', 'M9 18h6', 'M10 22h4'],
+  download: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3'],
+  upload: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M17 8l-5-5-5 5', 'M12 3v12']
 };
 function Icon({ n, s }) {
   const size = s || 18;
@@ -218,7 +215,7 @@ function CopyButton({ getText, label, className }) {
   };
   const cls = st === 'ok' ? 'bg-acc text-bg border-acc' : st === 'fail' ? 'bg-warn text-bg border-warn' : 'bg-acc-soft text-acc border-acc';
   return html`<button type="button" onClick=${go} className=${'rounded-xl border px-4 py-2.5 text-sm font-semibold tr ' + cls + ' ' + (className || '')} aria-live="polite">
-    ${st === 'ok' ? 'Copiado!' : st === 'fail' ? 'Não copiou — selecione o texto e use Ctrl+C' : label}
+    ${st === 'ok' ? 'Copiado!' : st === 'fail' ? 'Não copiou — use o download de arquivo' : label}
   </button>`;
 }
 
@@ -327,10 +324,18 @@ function EmptyState({ icon, title, text }) {
 
 function MovieRow({ w, m, i, s, updMovie, delMovie, openMovie }) {
   const open = m.open === undefined ? !m.title : m.open;
+  const [editMode, setEditMode] = useState(!m.title);
   const r = (s.reviews || {})[m.id] || {};
   const watched = m.status === 'watched';
+
+  const toggleOpen = () => {
+    const next = !open;
+    if (!next && m.title) setEditMode(false);
+    updMovie(w.id, m.id, { open: next });
+  };
+
   return html`<li className=${'rounded-xl border bg-field tr ' + (watched ? 'border-acc' : 'border-line')}>
-    <button type="button" aria-expanded=${open} onClick=${() => updMovie(w.id, m.id, { open: !open })} className="flex w-full items-center gap-3 p-3 text-left">
+    <button type="button" aria-expanded=${open} onClick=${toggleOpen} className="flex w-full items-center gap-3 p-3 text-left">
       <span className="shrink-0 rounded-md border border-line bg-panel px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-muted">Dia ${i + 1}</span>
       ${m.cover ? html`<img src=${m.cover} alt="" className="h-16 w-11 shrink-0 rounded-md object-cover shadow-lg ring-1 ring-white/10" />` : null}
       <span className="min-w-0 flex-1 truncate font-medium">${m.title || 'Slot vazio'}${m.year ? html` <span className="font-normal text-muted">${m.year}</span>` : null}</span>
@@ -338,27 +343,64 @@ function MovieRow({ w, m, i, s, updMovie, delMovie, openMovie }) {
       ${watched ? html`<span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-acc text-bg" aria-label="Assistido"><${Icon} n="check" s=${14} /></span>` : null}
       <span className=${'rot shrink-0 text-muted ' + (open ? 'rotate-90' : '')} aria-hidden="true"><${Icon} n="chevron" s=${18} /></span>
     </button>
-    ${open ? html`<div className="flex gap-3 border-t border-line p-4">
-      <${PhotoPicker} id=${'c-' + m.id} label="Capa do filme" shape="poster" max=${480} value=${m.cover} empty="Sem capa" addText="Adicionar capa" changeText="Trocar capa" onChange=${(v) => updMovie(w.id, m.id, { cover: v })} />
-      <div className="min-w-0 flex-1 space-y-3">
-        <input id=${'t-' + m.id} aria-label=${'Título do filme, dia ' + (i + 1)} value=${m.title} placeholder="Título do filme" onChange=${(e) => updMovie(w.id, m.id, { title: e.target.value })} className=${inputCls} />
-        <div className="flex flex-wrap items-center gap-2">
-          <input id=${'y-' + m.id} aria-label=${'Ano, dia ' + (i + 1)} value=${m.year} inputMode="numeric" placeholder="Ano" onChange=${(e) => updMovie(w.id, m.id, { year: e.target.value })} className=${inputCls + ' !w-20'} />
-          <div className="flex items-center gap-1">
-            <input id=${'d-' + m.id} aria-label=${'Duração em minutos, dia ' + (i + 1)} value=${m.duration} inputMode="numeric" placeholder="min" onChange=${(e) => updMovie(w.id, m.id, { duration: e.target.value })} className=${inputCls + ' !w-20'} />
-            <span className="text-xs text-muted">min</span>
+    ${open ? html`<div className="border-t border-line p-4">
+      ${editMode ? html`<div className="flex gap-3">
+        <${PhotoPicker} id=${'c-' + m.id} label="Capa do filme" shape="poster" max=${480} value=${m.cover} empty="Sem capa" addText="Adicionar capa" changeText="Trocar capa" onChange=${(v) => updMovie(w.id, m.id, { cover: v })} />
+        <div className="min-w-0 flex-1 space-y-3">
+          <div>
+            <label htmlFor=${'t-' + m.id} className="mb-1 block text-xs font-medium text-muted">Nome do filme</label>
+            <input id=${'t-' + m.id} value=${m.title} placeholder="Título do filme" onChange=${(e) => updMovie(w.id, m.id, { title: e.target.value })} className=${inputCls} />
           </div>
-          <button type="button" aria-pressed=${watched} onClick=${() => updMovie(w.id, m.id, { status: watched ? 'pending' : 'watched' })}
-            className=${'w-28 rounded-xl border px-3 py-2.5 text-sm font-semibold tr ' + (watched ? 'border-acc bg-acc text-bg' : 'border-warn bg-warn-soft text-warn')}>
-            ${watched ? '✓ Assistido' : 'Pendente'}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <div>
+              <label htmlFor=${'y-' + m.id} className="mb-1 block text-xs font-medium text-muted">Ano</label>
+              <input id=${'y-' + m.id} value=${m.year} inputMode="numeric" placeholder="2024" onChange=${(e) => updMovie(w.id, m.id, { year: e.target.value })} className=${inputCls + ' !w-24'} />
+            </div>
+            <div>
+              <label htmlFor=${'d-' + m.id} className="mb-1 block text-xs font-medium text-muted">Duração (min)</label>
+              <input id=${'d-' + m.id} value=${m.duration} inputMode="numeric" placeholder="120" onChange=${(e) => updMovie(w.id, m.id, { duration: e.target.value })} className=${inputCls + ' !w-24'} />
+            </div>
+          </div>
+          <div className="flex justify-end pt-1">
+            <button type="button" onClick=${() => setEditMode(false)} className="inline-flex items-center gap-1.5 rounded-xl bg-acc px-4 py-2 text-sm font-semibold text-bg hover:brightness-110 tr">
+              <${Icon} n="check" s=${16} />Concluir edição
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <${RatingView} value=${r.rating} />
-          <button type="button" onClick=${() => openMovie(m.id)} className=${btnCls}>Review →</button>
+      </div>` : html`<div className="flex gap-4">
+        <div className="h-36 w-24 shrink-0 overflow-hidden rounded-lg border border-line bg-panel shadow-md">
+          ${m.cover
+            ? html`<img src=${m.cover} alt=${m.title || 'Capa do filme'} className="h-full w-full object-cover" />`
+            : html`<span className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center text-xs text-muted"><${Icon} n="film" s=${22} />Sem capa</span>`}
         </div>
-        <div className="flex justify-end"><${ConfirmTrash} ask="Remover filme?" label="Remover filme" onConfirm=${() => delMovie(w.id, m.id)} /></div>
-      </div>
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
+          <div className="space-y-1.5">
+            <h4 className="font-display text-lg font-bold leading-snug text-fg">${m.title || 'Sem título'}</h4>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular text-muted">
+              ${m.year ? html`<span className="rounded-md border border-line bg-panel px-2 py-0.5">${m.year}</span>` : null}
+              ${m.duration ? html`<span className="rounded-md border border-line bg-panel px-2 py-0.5">${m.duration} min</span>` : null}
+              ${!m.year && !m.duration ? html`<span>Ano e duração não informados</span>` : null}
+            </div>
+            <div className="pt-1">
+              <${RatingView} value=${r.rating} />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" aria-pressed=${watched} onClick=${() => updMovie(w.id, m.id, { status: watched ? 'pending' : 'watched' })}
+                className=${'rounded-xl border px-3 py-2 text-sm font-semibold tr ' + (watched ? 'border-acc bg-acc text-bg' : 'border-warn bg-warn-soft text-warn')}>
+                ${watched ? '✓ Assistido' : 'Pendente'}
+              </button>
+              <button type="button" onClick=${() => openMovie(m.id)} className=${btnCls}>Review →</button>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" aria-label="Editar filme" title="Editar filme" onClick=${() => setEditMode(true)} className=${iconBtn}><${Icon} n="pencil" /></button>
+              <${ConfirmTrash} ask="Remover filme?" label="Remover filme" onConfirm=${() => delMovie(w.id, m.id)} />
+            </div>
+          </div>
+        </div>
+      </div>`}
     </div>` : null}
   </li>`;
 }
@@ -853,44 +895,115 @@ function Directors({ s, setDir }) {
 
 /* ---------- backup ---------- */
 function Backup({ s, onClose, onImport }) {
-  const json = JSON.stringify({ app: 'cinestudy', version: 1, exportedAt: new Date().toISOString(), data: { weeks: s.weeks, reviews: s.reviews, directors: s.directors || {} } }, null, 2);
   const [txt, setTxt] = useState('');
   const [msg, setMsg] = useState('');
+  const [okMsg, setOkMsg] = useState('');
   const [armed, setArmed] = useState(false);
+
+  const buildPayload = () => JSON.stringify({
+    app: 'cinestudy',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: { weeks: s.weeks, reviews: s.reviews, directors: s.directors || {} }
+  });
+
+  const downloadFile = () => {
+    try {
+      const json = buildPayload();
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `cinestudy-backup-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      setOkMsg(`Arquivo cinestudy-backup-${stamp}.json gerado com sucesso!`);
+      setMsg('');
+    } catch (e) {
+      setMsg('Não foi possível gerar o arquivo de backup neste navegador.');
+    }
+  };
+
   const run = (raw) => {
     try {
-      const o = JSON.parse(raw); const d = o.data || o;
-      if (!d || !Array.isArray(d.weeks)) throw new Error('x');
-      onImport({ weeks: d.weeks.map((w) => ({ ...w, movies: Array.isArray(w.movies) ? w.movies : [] })), reviews: d.reviews || (d.review ? { free: d.review } : {}), directors: d.directors || {} });
+      const cleaned = raw.trim().replace(/^\uFEFF/, '');
+      const o = JSON.parse(cleaned);
+      const d = o.data || o;
+      if (!d || !Array.isArray(d.weeks)) throw new Error('estrutura');
+      onImport({
+        weeks: d.weeks.map((w) => ({ ...w, movies: Array.isArray(w.movies) ? w.movies : [] })),
+        reviews: d.reviews || (d.review ? { free: d.review } : {}),
+        directors: d.directors || {}
+      });
       onClose();
-    } catch (err) { setMsg('Backup inválido. Cole o JSON completo exportado pelo CineStudy.'); setArmed(false); }
+    } catch (err) {
+      setMsg('Arquivo corrompido ou JSON incompleto. Certifique-se de importar o arquivo .json original gerado pelo botão de download.');
+      setOkMsg('');
+      setArmed(false);
+    }
   };
+
   const fromFile = (ev) => {
-    const f = ev.target.files && ev.target.files[0]; if (!f) return;
-    const r = new FileReader(); r.onload = () => { setTxt(String(r.result)); setMsg('Arquivo carregado. Confirme a importação abaixo.'); }; r.readAsText(f);
+    const f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      setTxt(String(r.result));
+      setArmed(true);
+      setMsg('');
+      setOkMsg(`Arquivo "${f.name}" carregado. Clique em "Substituir tudo" para confirmar.`);
+    };
+    r.onerror = () => {
+      setMsg('Erro ao ler o arquivo selecionado.');
+      setOkMsg('');
+    };
+    r.readAsText(f);
   };
-  return html`<div className="fixed inset-0 z-20 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Backup">
-    <div className="max-h-[92vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-t-xl border border-line bg-bg p-5 sm:rounded-xl">
+
+  const approxKB = Math.max(1, Math.round(buildPayload().length / 1024));
+
+  return html`<div className="fixed inset-0 z-20 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Backup">
+    <div className="max-h-[92vh] w-full max-w-xl space-y-5 overflow-y-auto rounded-t-2xl border border-line bg-bg p-5 sm:rounded-2xl">
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-xl font-bold">Backup (JSON)</h2>
+        <h2 className="font-display text-xl font-bold">Backup do CineStudy</h2>
         <button type="button" aria-label="Fechar" title="Fechar" onClick=${onClose} className=${iconBtn}><${Icon} n="x" /></button>
       </div>
-      <div className="space-y-2">
-        <p className="text-sm font-medium">Exportar</p>
-        <p className="text-sm text-muted">Copie o JSON e guarde no seu app de notas ou em um arquivo .json. O navegador pode apagar os dados locais, então vale repetir de vez em quando.</p>
-        <textarea id="bk-out" readOnly rows="5" value=${json} onFocus=${(e) => e.target.select()} className=${inputCls + ' font-mono text-xs'} />
-        <${CopyButton} getText=${() => json} label="Copiar backup" />
+
+      <div className="space-y-3 rounded-xl border border-line bg-panel p-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-fg">1. Salvar backup em arquivo</p>
+          <span className="chip">~${approxKB} KB</span>
+        </div>
+        <p className="text-sm text-muted">Como o backup inclui capas e fotos em alta qualidade, copiar como texto costuma cortar o código no celular. Baixe o arquivo <strong>.json</strong> direto no aparelho:</p>
+        <button type="button" onClick=${downloadFile} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-acc px-4 py-3 text-sm font-semibold text-bg hover:brightness-110 tr sm:w-auto">
+          <${Icon} n="download" s=${18} />Baixar arquivo de backup (.json)
+        </button>
       </div>
-      <div className="space-y-2 border-t border-line pt-4">
-        <p className="text-sm font-medium">Importar</p>
-        <input id="bk-file" type="file" accept=".json,application/json" onChange=${fromFile} className="block w-full text-sm text-muted file:mr-3 file:rounded-md file:border file:border-line file:bg-panel file:px-3 file:py-1.5 file:text-fg" />
-        <textarea id="bk-in" rows="5" value=${txt} onChange=${(e) => { setTxt(e.target.value); setArmed(false); setMsg(''); }} placeholder="…ou cole aqui o JSON do backup" className=${inputCls + ' font-mono text-xs'} />
+
+      <div className="space-y-3 rounded-xl border border-line bg-panel p-4">
+        <p className="text-sm font-semibold text-fg">2. Restaurar backup de um arquivo</p>
+        <label htmlFor="bk-file" className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-field px-4 py-3.5 text-sm font-medium text-fg hover:border-acc hover:text-acc tr">
+          <${Icon} n="upload" s=${18} />Selecionar arquivo .json
+          <input id="bk-file" type="file" accept=".json,application/json" onChange=${fromFile} className="sr-only" />
+        </label>
+        <details className="text-xs text-muted">
+          <summary className="cursor-pointer py-1 hover:text-fg">Ou colar o conteúdo JSON manualmente</summary>
+          <textarea id="bk-in" rows="4" value=${txt} onChange=${(e) => { setTxt(e.target.value); setArmed(false); setMsg(''); setOkMsg(''); }} placeholder="Cole aqui o JSON completo…" className=${inputCls + ' mt-2 font-mono text-xs'} />
+        </details>
+
+        ${okMsg ? html`<p className="text-sm text-acc">${okMsg}</p>` : null}
         ${msg ? html`<p className="text-sm text-warn">${msg}</p>` : null}
+
         ${armed
-          ? html`<div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-muted">Isso substitui todos os dados atuais.</span>
-              <button type="button" onClick=${() => run(txt)} className="rounded-md bg-warn px-3 py-1.5 font-semibold text-bg">Substituir tudo</button>
-              <button type="button" onClick=${() => setArmed(false)} className=${btnCls}>Cancelar</button></div>`
-          : html`<button type="button" disabled=${!txt.trim()} onClick=${() => setArmed(true)} className=${btnCls + ' disabled:opacity-40'}>Importar backup</button>`}
+          ? html`<div className="flex flex-wrap items-center gap-2 rounded-xl border border-warn/40 bg-warn-soft p-3 text-sm">
+              <span className="flex-1 text-fg">Isso substituirá todos os dados atuais.</span>
+              <button type="button" onClick=${() => run(txt)} className="rounded-lg bg-warn px-3.5 py-2 font-semibold text-bg">Substituir tudo</button>
+              <button type="button" onClick=${() => { setArmed(false); setOkMsg(''); }} className=${btnCls}>Cancelar</button>
+            </div>`
+          : txt.trim() ? html`<button type="button" onClick=${() => setArmed(true)} className=${btnCls}>Importar dados</button>` : null}
       </div>
     </div>
   </div>`;
@@ -901,6 +1014,8 @@ function App() {
   const [s, setS] = useState(load);
   const [ok, setOk] = useState(true);
   const [backup, setBackup] = useState(false);
+  const touchRef = useRef(null);
+
   useEffect(() => {
     try { localStorage.setItem(KEY, JSON.stringify(s)); setOk(true); } catch (e) { setOk(false); }
   }, [s]);
@@ -927,7 +1042,27 @@ function App() {
   const importAll = (d) => setS({ ...d, reviewId: 'free', tab: 'plan' });
 
   const tabs = [['plan', 'Planejamento'], ['review', 'Review'], ['dir', 'Diretores']];
-  return html`<div className="mx-auto max-w-6xl">
+  const tabKeys = tabs.map((t) => t[0]);
+
+  const onTouchStart = (e) => {
+    if (backup || e.touches.length !== 1) return;
+    const tag = e.target.tagName;
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+    touchRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+
+  const onTouchEnd = (e) => {
+    if (!touchRef.current || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - touchRef.current.x;
+    const dy = e.changedTouches[0].clientY - touchRef.current.y;
+    touchRef.current = null;
+    if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+    const idx = tabKeys.indexOf(s.tab);
+    if (dx < 0 && idx < tabKeys.length - 1) set({ tab: tabKeys[idx + 1] });
+    if (dx > 0 && idx > 0) set({ tab: tabKeys[idx - 1] });
+  };
+
+  return html`<div className="mx-auto max-w-6xl min-h-[85vh]" onTouchStart=${onTouchStart} onTouchEnd=${onTouchEnd}>
     <header className="hdr pt-4">
       <div className="flex items-center justify-between gap-3 pb-3">
         <div className="flex min-w-0 items-center gap-3">
