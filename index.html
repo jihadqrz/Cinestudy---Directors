@@ -131,6 +131,7 @@ const html = htm.bind(React.createElement);
 
 /* ---------- constantes e dados ---------- */
 const KEY = 'cinestudy:v1';
+const LAST_BACKUP_KEY = 'cinestudy:lastBackup';
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 function seed() {
@@ -154,6 +155,35 @@ function blankWeek(n, data) {
 
 /* ---------- utilitários ---------- */
 const fmtDate = (d) => { if (!d) return ''; const p = d.split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : d; };
+
+const pad2 = (n) => String(n).padStart(2, '0');
+const ymd = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+const addDays = (iso, n) => {
+  const p = (iso || '').split('-').map(Number);
+  if (p.length !== 3 || p.some((x) => isNaN(x))) return '';
+  return ymd(new Date(p[0], p[1] - 1, p[2] + n));
+};
+/* data em que o filme do "Dia N" deve ser assistido (início da semana + N-1 dias) */
+const movieDay = (w, i) => { const d = addDays(w.start, i); return d && (!w.end || d <= w.end) ? d : ''; };
+const normTxt = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const fmtStamp = (iso) => {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear() + ' às ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+};
+const fileStamp = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + '_' + pad2(d.getHours()) + '-' + pad2(d.getMinutes());
+const readLastBackup = () => { try { return localStorage.getItem(LAST_BACKUP_KEY) || ''; } catch (e) { return ''; } };
+
+function useToday() {
+  const [t, setT] = useState(() => ymd(new Date()));
+  useEffect(() => {
+    const tick = () => setT(ymd(new Date()));
+    const iv = setInterval(tick, 60000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', tick); };
+  }, []);
+  return t;
+}
 
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
@@ -182,7 +212,8 @@ const ICONS = {
   spell: ['M4 18l5-12 5 12', 'M5.8 14h6.4', 'M16 15l2.5 2.5L22 12'],
   bulb: ['M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5', 'M9 18h6', 'M10 22h4'],
   download: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3'],
-  upload: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M17 8l-5-5-5 5', 'M12 3v12']
+  upload: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M17 8l-5-5-5 5', 'M12 3v12'],
+  search: ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z', 'M21 21l-4.3-4.3']
 };
 function Icon({ n, s }) {
   const size = s || 18;
@@ -195,6 +226,25 @@ function ConfirmTrash({ ask, label, onConfirm }) {
         <button type="button" aria-label="Confirmar" onClick=${onConfirm} className=${iconBtn + ' !border-warn !bg-warn !text-bg'}><${Icon} n="check" /></button>
         <button type="button" aria-label="Cancelar" onClick=${() => setOn(false)} className=${iconBtn}><${Icon} n="x" /></button></div>`
     : html`<button type="button" aria-label=${label} title=${label} onClick=${() => setOn(true)} className=${iconBtn + ' hover:!border-warn hover:text-warn'}><${Icon} n="trash" /></button>`;
+}
+
+function ClearAll({ disabled, onConfirm }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { if (disabled) setOn(false); }, [disabled]);
+  return on
+    ? html`<div role="alertdialog" aria-label="Confirmar limpeza" className="flex flex-wrap items-center gap-2 rounded-xl border border-warn/40 bg-warn-soft px-3 py-1.5 text-sm">
+        <span className="text-fg">Apagar todo o texto da review?</span>
+        <button type="button" onClick=${() => { onConfirm(); setOn(false); }} className="rounded-lg bg-warn px-3 py-1.5 font-semibold text-bg hover:brightness-110 tr">Sim, apagar</button>
+        <button type="button" onClick=${() => setOn(false)} className=${btnCls + ' !py-1.5'}>Cancelar</button>
+      </div>`
+    : html`<button type="button" disabled=${disabled} onClick=${() => setOn(true)} className=${btnCls + ' flex items-center gap-2 !py-2.5 hover:!border-warn hover:text-warn disabled:pointer-events-none disabled:opacity-40'}><${Icon} n="trash" s=${18} />Limpar tudo</button>`;
+}
+
+function Logo() {
+  const [bad, setBad] = useState(false);
+  return bad
+    ? html`<span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-acc-soft text-acc"><${Icon} n="film" s=${22} /></span>`
+    : html`<img src="cinestudy.jpg" alt="" aria-hidden="true" onError=${() => setBad(true)} className="h-11 w-11 shrink-0 rounded-xl border border-line object-cover" />`;
 }
 
 function TextField({ id, label, hint, value, onChange, rows, placeholder, type }) {
@@ -322,11 +372,13 @@ function EmptyState({ icon, title, text }) {
   </div>`;
 }
 
-function MovieRow({ w, m, i, s, updMovie, delMovie, openMovie }) {
+function MovieRow({ w, m, i, s, today, updMovie, delMovie, openMovie }) {
   const open = m.open === undefined ? !m.title : m.open;
   const [editMode, setEditMode] = useState(!m.title);
   const r = (s.reviews || {})[m.id] || {};
   const watched = m.status === 'watched';
+  const day = movieDay(w, i);
+  const soon = !!m.title && !!day && day === today && !watched;
 
   const toggleOpen = () => {
     const next = !open;
@@ -334,11 +386,14 @@ function MovieRow({ w, m, i, s, updMovie, delMovie, openMovie }) {
     updMovie(w.id, m.id, { open: next });
   };
 
-  return html`<li className=${'rounded-xl border bg-field tr ' + (watched ? 'border-acc' : 'border-line')}>
+  return html`<li id=${'mv-' + m.id} className=${'rounded-xl border tr ' + (watched ? 'border-acc bg-field' : soon ? 'border-warn bg-warn-soft' : 'border-line bg-field')}>
     <button type="button" aria-expanded=${open} onClick=${toggleOpen} className="flex w-full items-center gap-3 p-3 text-left">
-      <span className="shrink-0 rounded-md border border-line bg-panel px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-muted">Dia ${i + 1}</span>
+      <span className=${'shrink-0 rounded-md border px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider ' + (soon ? 'border-warn bg-warn-soft text-warn' : 'border-line bg-panel text-muted')}>Dia ${i + 1}</span>
       ${m.cover ? html`<img src=${m.cover} alt="" className="h-16 w-11 shrink-0 rounded-md object-cover shadow-lg ring-1 ring-white/10" />` : null}
-      <span className="min-w-0 flex-1 truncate font-medium">${m.title || 'Slot vazio'}${m.year ? html` <span className="font-normal text-muted">${m.year}</span>` : null}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">${m.title || 'Slot vazio'}${m.year ? html` <span className="font-normal text-muted">${m.year}</span>` : null}</span>
+        ${soon ? html`<span className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-warn"><span className="h-1.5 w-1.5 rounded-full bg-warn" />Assistir hoje</span>` : null}
+      </span>
       ${r.rating ? html`<span className="shrink-0 font-mono text-sm tabular text-acc">★ ${r.rating.toFixed(1)}</span>` : null}
       ${watched ? html`<span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-acc text-bg" aria-label="Assistido"><${Icon} n="check" s=${14} /></span>` : null}
       <span className=${'rot shrink-0 text-muted ' + (open ? 'rotate-90' : '')} aria-hidden="true"><${Icon} n="chevron" s=${18} /></span>
@@ -377,6 +432,7 @@ function MovieRow({ w, m, i, s, updMovie, delMovie, openMovie }) {
           <div className="space-y-1.5">
             <h4 className="font-display text-lg font-bold leading-snug text-fg">${m.title || 'Sem título'}</h4>
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular text-muted">
+              ${day ? html`<span className=${'rounded-md border px-2 py-0.5 ' + (soon ? 'border-warn bg-warn-soft text-warn' : 'border-line bg-panel')}>${soon ? 'Hoje · ' : ''}${fmtDate(day)}</span>` : null}
               ${m.year ? html`<span className="rounded-md border border-line bg-panel px-2 py-0.5">${m.year}</span>` : null}
               ${m.duration ? html`<span className="rounded-md border border-line bg-panel px-2 py-0.5">${m.duration} min</span>` : null}
               ${!m.year && !m.duration ? html`<span>Ano e duração não informados</span>` : null}
@@ -405,7 +461,7 @@ function MovieRow({ w, m, i, s, updMovie, delMovie, openMovie }) {
   </li>`;
 }
 
-function WeekCard({ w, s, updWeek, updMovie, addMovie, delMovie, delWeek, openMovie }) {
+function WeekCard({ w, s, today, updWeek, updMovie, addMovie, delMovie, delWeek, openMovie }) {
   const open = w.open !== false;
   const [edit, setEdit] = useState(false);
   const done = w.movies.filter((m) => m.status === 'watched').length;
@@ -438,7 +494,7 @@ function WeekCard({ w, s, updWeek, updMovie, addMovie, delMovie, delWeek, openMo
       </div>` : null}
       ${w.movies.length ? html`<${FilmStrip} done=${done} total=${w.movies.length} />` : html`<p className="text-sm text-muted">Nenhum filme ainda. Adicione o primeiro abaixo.</p>`}
       <ol className="space-y-2">
-        ${w.movies.map((m, i) => html`<${MovieRow} key=${m.id} w=${w} m=${m} i=${i} s=${s} updMovie=${updMovie} delMovie=${delMovie} openMovie=${openMovie} />`)}
+        ${w.movies.map((m, i) => html`<${MovieRow} key=${m.id} w=${w} m=${m} i=${i} s=${s} today=${today} updMovie=${updMovie} delMovie=${delMovie} openMovie=${openMovie} />`)}
       </ol>
       <button type="button" aria-label="Adicionar filme" title="Adicionar filme" onClick=${() => addMovie(w.id)} className="flex w-full items-center justify-center rounded-xl border border-dashed border-line py-3.5 text-muted hover:border-acc hover:text-acc tr"><${Icon} n="plus" /></button>
       <div className="flex justify-end"><${ConfirmTrash} ask="Apagar semana?" label="Excluir semana" onConfirm=${() => delWeek(w.id)} /></div>
@@ -448,9 +504,17 @@ function WeekCard({ w, s, updWeek, updMovie, addMovie, delMovie, delWeek, openMo
 
 function Plan({ s, addWeek, updWeek, updMovie, addMovie, delMovie, delWeek, openMovie }) {
   const [view, setView] = useState('list');
+  const today = useToday();
   const blank = { name: '', director: '', start: '', end: '', photo: '' };
   const [nw, setNw] = useState(blank);
   const seenAll = s.weeks.reduce((a, w) => a + w.movies.filter((m) => m.status === 'watched').length, 0);
+  const todayItems = [];
+  s.weeks.forEach((w) => w.movies.forEach((m, i) => { if (m.title && movieDay(w, i) === today) todayItems.push({ w, m, i }); }));
+  const showMovie = (w, m) => {
+    updWeek(w.id, { open: true });
+    updMovie(w.id, m.id, { open: true });
+    setTimeout(() => { const el = document.getElementById('mv-' + m.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 120);
+  };
   const submit = (e) => {
     e.preventDefault();
     if (!nw.director.trim()) return;
@@ -481,9 +545,26 @@ function Plan({ s, addWeek, updWeek, updMovie, addMovie, delMovie, delWeek, open
       </div>
       <button type="button" aria-label="Nova semana" title="Nova semana" onClick=${() => setView('new')} className="glow inline-flex h-11 w-11 items-center justify-center rounded-xl bg-acc text-bg hover:brightness-110 tr"><${Icon} n="plus" s=${22} /></button>
     </div>
+    ${todayItems.length ? html`<section aria-label="Filme de hoje" className="card space-y-3 !border-warn p-4">
+      <p className="lbl !text-warn">Hoje · ${fmtDate(today)}</p>
+      ${todayItems.map(({ w, m, i }) => {
+        const seen = m.status === 'watched';
+        return html`<div key=${m.id} className="flex items-center gap-3">
+          ${m.cover ? html`<img src=${m.cover} alt="" className="h-16 w-11 shrink-0 rounded-md object-cover shadow-lg ring-1 ring-white/10" />` : null}
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium uppercase tracking-wider text-muted">${seen ? 'Já assistido hoje' : 'Assista hoje'}</p>
+            <p className="truncate font-display text-lg font-bold leading-snug">${m.title}${m.year ? html` <span className="font-normal text-muted">${m.year}</span>` : null}</p>
+            <p className="truncate text-sm text-muted">Dia ${i + 1} · ${w.director} · ${w.name}</p>
+          </div>
+          ${seen
+            ? html`<span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-acc text-bg" aria-label="Assistido"><${Icon} n="check" s=${16} /></span>`
+            : html`<button type="button" onClick=${() => showMovie(w, m)} className="shrink-0 rounded-xl border border-warn bg-warn-soft px-3.5 py-2 text-sm font-semibold text-warn hover:brightness-110 tr">Ver filme</button>`}
+        </div>`;
+      })}
+    </section>` : null}
     ${s.weeks.length === 0 ? html`<${EmptyState} icon="film" title="Nenhuma semana ainda" text="Toque no + para criar sua primeira semana de estudo e escolher o diretor." />` : null}
     <ul className="space-y-3">
-      ${s.weeks.map((w) => html`<${WeekCard} key=${w.id} w=${w} s=${s} updWeek=${updWeek} updMovie=${updMovie} addMovie=${addMovie} delMovie=${delMovie} delWeek=${delWeek} openMovie=${openMovie} />`)}
+      ${s.weeks.map((w) => html`<${WeekCard} key=${w.id} w=${w} s=${s} today=${today} updWeek=${updWeek} updMovie=${updMovie} addMovie=${addMovie} delMovie=${delMovie} delWeek=${delWeek} openMovie=${openMovie} />`)}
     </ul>
   </div>`;
 }
@@ -684,6 +765,7 @@ function Review({ s, goReview, setReview }) {
   const [openId, setOpenId] = useState(null);
   const [pos, setPos] = useState({ left: 0, top: 0, w: 280 });
   const [tip, setTip] = useState(false);
+  const [q, setQ] = useState('');
   const boxRef = useRef(null);
 
   useEffect(() => {
@@ -700,6 +782,21 @@ function Review({ s, goReview, setReview }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mode]);
+
+  /* busca por filme ou diretor (diretor mostra todos os filmes dele) */
+  const nq = normTxt(q);
+  const found = [];
+  if (nq) {
+    const byDir = new Map();
+    s.weeks.forEach((w) => w.movies.forEach((m, i) => {
+      if (!(normTxt(m.title).includes(nq) || normTxt(w.director).includes(nq))) return;
+      const k = dirKey(w.director) || '-';
+      if (!byDir.has(k)) byDir.set(k, { name: (w.director || '').trim() || 'Diretor não definido', items: [] });
+      byDir.get(k).items.push({ w, m, i });
+    }));
+    byDir.forEach((g) => found.push(g));
+  }
+  const pickMovie = (mid) => { goReview(mid); setQ(''); };
 
   const run = async () => {
     const src = text;
@@ -751,6 +848,28 @@ function Review({ s, goReview, setReview }) {
   const fixable = issues.filter((x) => x.replacements && x.replacements.length).length;
 
   return html`<section className="card mx-auto max-w-3xl space-y-4 p-5" aria-label="Review">
+    <div>
+      <label htmlFor="rv-q" className="sr-only">Buscar filme ou diretor</label>
+      <div className="relative">
+        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"><${Icon} n="search" s=${18} /></span>
+        <input id="rv-q" type="text" autoComplete="off" value=${q} placeholder="Buscar filme ou diretor" onChange=${(e) => setQ(e.target.value)} className=${inputCls + ' !pl-10 !pr-10'} />
+        ${q ? html`<button type="button" aria-label="Limpar busca" title="Limpar busca" onClick=${() => setQ('')} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted hover:text-fg"><${Icon} n="x" s=${16} /></button>` : null}
+      </div>
+      ${nq ? html`<div className="mt-2 max-h-72 space-y-3 overflow-y-auto rounded-xl border border-line bg-field p-3" aria-label="Resultados da busca">
+        ${found.length ? found.map((g) => html`<div key=${g.name}>
+          <p className="lbl mb-1.5">${g.name}</p>
+          <ul className="space-y-1.5">
+            ${g.items.map(({ w, m, i }) => html`<li key=${m.id}>
+              <button type="button" onClick=${() => pickMovie(m.id)} className=${'flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm tr hover:border-acc ' + (m.id === id ? 'border-acc bg-acc-soft' : 'border-line bg-panel')}>
+                <span className="shrink-0 font-mono text-[11px] uppercase tracking-wider text-muted">Dia ${i + 1}</span>
+                <span className="min-w-0 flex-1 truncate">${m.title || 'Sem título'}${m.year ? html` <span className="text-muted">${m.year}</span>` : null}</span>
+                <span className="hidden shrink-0 truncate text-xs text-muted sm:block sm:max-w-[10rem]">${w.name}</span>
+              </button>
+            </li>`)}
+          </ul>
+        </div>`) : html`<p className="text-sm text-muted">Nenhum filme ou diretor encontrado.</p>`}
+      </div>` : null}
+    </div>
     <div className="flex flex-wrap items-center gap-2">
       <label htmlFor="rv-sel" className="text-sm text-muted">Review de</label>
       <select id="rv-sel" value=${id} onChange=${(e) => goReview(e.target.value)} className=${inputCls + ' min-w-0 flex-1 !w-auto'}>
@@ -783,6 +902,7 @@ function Review({ s, goReview, setReview }) {
       <button type="button" disabled=${busy || !text.trim()} onClick=${run} className=${btnCls + ' flex items-center gap-2 !py-2.5 disabled:opacity-40'}>
         ${busy ? html`<span className="spin inline-block h-4 w-4 rounded-full border-2 border-current border-t-transparent" />` : html`<${Icon} n="spell" s=${18} />`}${busy ? 'Revisando…' : 'Corrigir'}
       </button>
+      <${ClearAll} key=${id} disabled=${busy || !text} onConfirm=${() => setReview(id, { text: '' })} />
       <span className="font-mono text-xs tabular text-muted">${words} palavras · ${text.length} caracteres</span>
     </div>
     <p className="text-xs text-muted">Critério da correção: norma culta padrão do português do Brasil. Ao corrigir, o texto é enviado ao LanguageTool para a revisão.</p>` : html`<div className="space-y-3">
@@ -899,6 +1019,7 @@ function Backup({ s, onClose, onImport }) {
   const [msg, setMsg] = useState('');
   const [okMsg, setOkMsg] = useState('');
   const [armed, setArmed] = useState(false);
+  const [last, setLast] = useState(readLastBackup);
 
   const buildPayload = () => JSON.stringify({
     app: 'cinestudy',
@@ -909,18 +1030,22 @@ function Backup({ s, onClose, onImport }) {
 
   const downloadFile = () => {
     try {
+      const now = new Date();
       const json = buildPayload();
       const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      const stamp = new Date().toISOString().slice(0, 10);
+      const name = 'cinestudy-backup-' + fileStamp(now) + '.json';
       a.href = url;
-      a.download = `cinestudy-backup-${stamp}.json`;
+      a.download = name;
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      setOkMsg(`Arquivo cinestudy-backup-${stamp}.json gerado com sucesso!`);
+      const iso = now.toISOString();
+      try { localStorage.setItem(LAST_BACKUP_KEY, iso); } catch (e) {}
+      setLast(iso);
+      setOkMsg('Arquivo ' + name + ' gerado com sucesso!');
       setMsg('');
     } catch (e) {
       setMsg('Não foi possível gerar o arquivo de backup neste navegador.');
@@ -964,6 +1089,7 @@ function Backup({ s, onClose, onImport }) {
   };
 
   const approxKB = Math.max(1, Math.round(buildPayload().length / 1024));
+  const lastTxt = last ? fmtStamp(last) : '';
 
   return html`<div className="fixed inset-0 z-20 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Backup">
     <div className="max-h-[92vh] w-full max-w-xl space-y-5 overflow-y-auto rounded-t-2xl border border-line bg-bg p-5 sm:rounded-2xl">
@@ -977,6 +1103,7 @@ function Backup({ s, onClose, onImport }) {
           <p className="text-sm font-semibold text-fg">1. Salvar backup em arquivo</p>
           <span className="chip">~${approxKB} KB</span>
         </div>
+        <p className="text-sm text-muted">Último backup: <span className=${'font-mono tabular ' + (lastTxt ? 'text-fg' : '')}>${lastTxt || 'nenhum feito ainda'}</span></p>
         <p className="text-sm text-muted">Como o backup inclui capas e fotos em alta qualidade, copiar como texto costuma cortar o código no celular. Baixe o arquivo <strong>.json</strong> direto no aparelho:</p>
         <button type="button" onClick=${downloadFile} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-acc px-4 py-3 text-sm font-semibold text-bg hover:brightness-110 tr sm:w-auto">
           <${Icon} n="download" s=${18} />Baixar arquivo de backup (.json)
@@ -1066,7 +1193,7 @@ function App() {
     <header className="hdr pt-4">
       <div className="flex items-center justify-between gap-3 pb-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-acc-soft text-acc"><${Icon} n="film" s=${22} /></span>
+          <${Logo} />
           <div className="min-w-0">
             <h1 className="font-serif text-[1.7rem] italic leading-none tracking-tight">Cine<span className="text-acc">Study</span></h1>
             <p className="truncate font-mono text-[10px] uppercase tracking-[.18em] text-muted">Rotina de Diretores</p>
