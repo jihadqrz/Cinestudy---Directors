@@ -132,6 +132,7 @@ const html = htm.bind(React.createElement);
 /* ---------- constantes e dados ---------- */
 const KEY = 'cinestudy:v1';
 const LAST_BACKUP_KEY = 'cinestudy:lastBackup';
+const BASE_START = '2027-01-03'; /* domingo da Semana 1 */
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 function seed() {
@@ -143,14 +144,19 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const d = JSON.parse(raw);
-      if (d && Array.isArray(d.weeks)) return { ...d, reviews: d.reviews || (d.review ? { free: d.review } : {}), reviewId: 'free', tab: ['review', 'dir'].includes(d.tab) ? d.tab : 'plan' };
+      if (d && Array.isArray(d.weeks)) return { ...d, weeks: renumber(d.weeks), reviews: d.reviews || (d.review ? { free: d.review } : {}), reviewId: 'free', tab: ['review', 'dir'].includes(d.tab) ? d.tab : 'plan' };
     }
   } catch (e) {}
   return seed();
 }
 
-function blankWeek(n, data) {
-  return { id: uid(), name: data.name || ('Semana ' + n), director: data.director, start: data.start, end: data.end, photo: data.photo || '', movies: [] };
+function blankWeek(data) {
+  return { id: data.id || uid(), name: '', director: data.director, start: '', end: '', photo: data.photo || '', movies: [] };
+}
+
+/* Nome e datas dependem só da posição: Semana n vai de domingo a sábado, a partir de BASE_START */
+function renumber(weeks) {
+  return weeks.map((w, i) => ({ ...w, name: 'Semana ' + (i + 1), start: addDays(BASE_START, i * 7), end: addDays(BASE_START, i * 7 + 6) }));
 }
 
 /* ---------- utilitários ---------- */
@@ -213,7 +219,11 @@ const ICONS = {
   bulb: ['M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5', 'M9 18h6', 'M10 22h4'],
   download: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3'],
   upload: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M17 8l-5-5-5 5', 'M12 3v12'],
-  search: ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z', 'M21 21l-4.3-4.3']
+  search: ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z', 'M21 21l-4.3-4.3'],
+  grip: ['M9 6h.01', 'M15 6h.01', 'M9 12h.01', 'M15 12h.01', 'M9 18h.01', 'M15 18h.01'],
+  up: ['M18 15l-6-6-6 6'],
+  down: ['M6 9l6 6 6-6'],
+  swap: ['M7 15l5 5 5-5', 'M7 9l5-5 5 5']
 };
 function Icon({ n, s }) {
   const size = s || 18;
@@ -356,12 +366,12 @@ function PhotoPicker({ id, label, value, onChange, shape, max, empty, addText, c
   </div>`;
 }
 
-function Avatar({ photo, name, big }) {
-  const sz = big ? 'h-16 w-16' : 'h-14 w-14';
+function Avatar({ photo, name, big, small }) {
+  const sz = small ? 'h-11 w-11' : big ? 'h-16 w-16' : 'h-14 w-14';
   const ini = (name || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0] || '').join('').toUpperCase();
   return photo
     ? html`<img src=${photo} alt="" className=${sz + ' shrink-0 rounded-full object-cover shadow-lg ring-2 ring-white/20'} />`
-    : html`<span className=${sz + ' flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2C3440] to-[#181d23] font-serif text-2xl text-muted ring-2 ring-line'} aria-hidden="true">${ini}</span>`;
+    : html`<span className=${sz + ' flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2C3440] to-[#181d23] font-serif text-muted ring-2 ring-line ' + (small ? 'text-lg' : 'text-2xl')} aria-hidden="true">${ini}</span>`;
 }
 
 function EmptyState({ icon, title, text }) {
@@ -466,7 +476,7 @@ function WeekCard({ w, s, today, updWeek, updMovie, addMovie, delMovie, delWeek,
   const [edit, setEdit] = useState(false);
   const done = w.movies.filter((m) => m.status === 'watched').length;
   const dates = w.start || w.end ? fmtDate(w.start) + (w.end ? ' a ' + fmtDate(w.end) : '') : '';
-  return html`<li className="card card-hover overflow-hidden">
+  return html`<li id=${'wk-' + w.id} className="card card-hover scroll-mt-40 overflow-hidden">
     <button type="button" aria-expanded=${open} onClick=${() => updWeek(w.id, { open: !open })} className="relative isolate flex w-full items-center gap-4 overflow-hidden p-4 text-left">
       ${w.photo ? html`<img src=${w.photo} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full scale-125 object-cover opacity-30 blur-2xl" />` : null}
       <span className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-transparent via-[#1A2027]/60 to-[#1A2027]" />
@@ -484,11 +494,9 @@ function WeekCard({ w, s, today, updWeek, updMovie, addMovie, delMovie, delWeek,
         <button type="button" aria-expanded=${edit} aria-label="Editar semana" title="Editar semana" onClick=${() => setEdit(!edit)} className=${iconBtn + (edit ? ' !border-acc !text-acc' : '')}><${Icon} n="pencil" /></button>
       </div>
       ${edit ? html`<div className="space-y-4 rounded-xl border border-line bg-field p-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <${TextField} id=${'w-name-' + w.id} label="Semana" value=${w.name} onChange=${(v) => updWeek(w.id, { name: v })} />
+        <div className="space-y-3">
           <${TextField} id=${'w-dir-' + w.id} label="Diretor" value=${w.director} onChange=${(v) => updWeek(w.id, { director: v })} />
-          <${TextField} id=${'w-start-' + w.id} type="date" label="Início" value=${w.start} onChange=${(v) => updWeek(w.id, { start: v })} />
-          <${TextField} id=${'w-end-' + w.id} type="date" label="Fim" value=${w.end} onChange=${(v) => updWeek(w.id, { end: v })} />
+          <p className="text-xs text-muted">${w.name} · ${fmtDate(w.start)} a ${fmtDate(w.end)}. Nome e datas seguem a posição da semana. Para mudar, use "Reordenar".</p>
         </div>
         <${PhotoPicker} id=${'wp-' + w.id} label="Foto do diretor" shape="round" max=${320} value=${w.photo} empty="Sem foto" addText="Adicionar foto do diretor" changeText="Trocar foto" onChange=${(v) => updWeek(w.id, { photo: v })} />
       </div>` : null}
@@ -502,11 +510,74 @@ function WeekCard({ w, s, today, updWeek, updMovie, addMovie, delMovie, delWeek,
   </li>`;
 }
 
-function Plan({ s, addWeek, updWeek, updMovie, addMovie, delMovie, delWeek, openMovie }) {
+function Reorder({ weeks, move, onDone }) {
+  const [dragId, setDragId] = useState(null);
+  const listRef = useRef(null);
+  const startDrag = (e, id) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    setDragId(id);
+    let lastY = e.clientY, raf = 0, active = true;
+    const check = () => {
+      const box = listRef.current; if (!box) return;
+      const rows = box.querySelectorAll('[data-wid]');
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i].getBoundingClientRect();
+        if (lastY >= r.top && lastY <= r.bottom) { if (rows[i].dataset.wid !== id) move(id, i); break; }
+      }
+    };
+    const loop = () => {
+      if (!active) return;
+      const h = window.innerHeight, zt = Math.min(180, h * 0.25), zb = h - 80;
+      if (lastY < zt) window.scrollBy(0, -Math.ceil((zt - lastY) / 8));
+      else if (lastY > zb) window.scrollBy(0, Math.ceil((lastY - zb) / 6));
+      check();
+      raf = requestAnimationFrame(loop);
+    };
+    const mv = (ev) => { lastY = ev.clientY; };
+    const end = () => {
+      active = false; cancelAnimationFrame(raf);
+      window.removeEventListener('pointermove', mv);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      setDragId(null);
+    };
+    window.addEventListener('pointermove', mv);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    raf = requestAnimationFrame(loop);
+  };
+  return html`<div className="mx-auto max-w-2xl space-y-4">
+    <div className="flex items-end justify-between gap-3">
+      <div>
+        <h2 className="font-serif text-4xl leading-none">Reordenar semanas</h2>
+        <p className="mt-2 text-sm text-muted">Arraste pela alça ou use as setas. Nome e datas se ajustam sozinhos.</p>
+      </div>
+      <button type="button" onClick=${onDone} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-acc px-4 py-2.5 text-sm font-semibold text-bg hover:brightness-110 tr"><${Icon} n="check" s=${16} />Concluir</button>
+    </div>
+    <ul ref=${listRef} className="flex select-none flex-col gap-2">
+      ${weeks.map((w, i) => html`<li key=${w.id} data-wid=${w.id} className=${'card flex h-[72px] items-center gap-2 pl-1.5 pr-2.5 tr ' + (dragId === w.id ? '!border-acc glow' : '')}>
+        <button type="button" aria-label=${'Arrastar ' + (w.director || w.name)} title="Arrastar" onPointerDown=${(e) => startDrag(e, w.id)} onContextMenu=${(e) => e.preventDefault()} style=${{ touchAction: 'none' }}
+          className="flex h-12 w-10 shrink-0 cursor-grab items-center justify-center rounded-lg text-muted hover:text-acc active:cursor-grabbing"><${Icon} n="grip" s=${22} /></button>
+        <${Avatar} photo=${w.photo} name=${w.director} small=${true} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-serif text-xl leading-none">${w.director || 'Diretor não definido'}</p>
+          <p className="mt-1 truncate font-mono text-[11px] tabular text-muted"><span className="text-acc">${w.name}</span> · ${fmtDate(w.start)} a ${fmtDate(w.end)}</p>
+        </div>
+        <button type="button" aria-label="Subir uma posição" title="Subir" disabled=${i === 0} onClick=${() => move(w.id, i - 1)} className=${iconBtn + ' disabled:pointer-events-none disabled:opacity-30'}><${Icon} n="up" /></button>
+        <button type="button" aria-label="Descer uma posição" title="Descer" disabled=${i === weeks.length - 1} onClick=${() => move(w.id, i + 1)} className=${iconBtn + ' disabled:pointer-events-none disabled:opacity-30'}><${Icon} n="down" /></button>
+      </li>`)}
+    </ul>
+  </div>`;
+}
+
+function Plan({ s, addWeek, updWeek, updMovie, addMovie, delMovie, delWeek, moveWeek, openMovie }) {
   const [view, setView] = useState('list');
+  const [reorder, setReorder] = useState(false);
   const today = useToday();
-  const blank = { name: '', director: '', start: '', end: '', photo: '' };
+  const blank = { director: '', photo: '', pos: '' };
   const [nw, setNw] = useState(blank);
+  const posVal = nw.pos === '' ? s.weeks.length : Math.min(Number(nw.pos), s.weeks.length);
   const seenAll = s.weeks.reduce((a, w) => a + w.movies.filter((m) => m.status === 'watched').length, 0);
   const todayItems = [];
   s.weeks.forEach((w) => w.movies.forEach((m, i) => { if (m.title && movieDay(w, i) === today) todayItems.push({ w, m, i }); }));
@@ -518,32 +589,40 @@ function Plan({ s, addWeek, updWeek, updMovie, addMovie, delMovie, delWeek, open
   const submit = (e) => {
     e.preventDefault();
     if (!nw.director.trim()) return;
-    addWeek(nw); setNw(blank); setView('list');
+    const newId = uid();
+    addWeek({ ...nw, id: newId }, posVal); setNw(blank); setView('list');
     window.scrollTo(0, 0);
+    setTimeout(() => { const el = document.getElementById('wk-' + newId); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150);
   };
   if (view === 'new') {
     return html`<div className="mx-auto max-w-2xl space-y-4">
       <button type="button" onClick=${() => setView('list')} className="text-sm text-muted hover:text-fg">← Voltar</button>
       <h2 className="font-serif text-4xl leading-none">Nova semana de estudo</h2>
       <form onSubmit=${submit} className="card space-y-4 p-5">
-        <${TextField} id="nw-name" label="Número / Nome da semana" value=${nw.name} onChange=${(v) => setNw({ ...nw, name: v })} placeholder=${'Ex.: Semana ' + (s.weeks.length + 1) + ' — Fevereiro 2027'} />
         <${TextField} id="nw-dir" label="Diretor" value=${nw.director} onChange=${(v) => setNw({ ...nw, director: v })} placeholder="Ex.: Agnès Varda" />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <${TextField} id="nw-start" type="date" label="Início" value=${nw.start} onChange=${(v) => setNw({ ...nw, start: v })} />
-          <${TextField} id="nw-end" type="date" label="Fim" value=${nw.end} onChange=${(v) => setNw({ ...nw, end: v })} />
+        <div>
+          <label htmlFor="nw-pos" className="mb-1 block text-sm font-medium text-fg">Posição</label>
+          <select id="nw-pos" value=${posVal} onChange=${(e) => setNw({ ...nw, pos: e.target.value })} className=${inputCls}>
+            ${Array.from({ length: s.weeks.length + 1 }, (_, k) => html`<option key=${k} value=${k}>Semana ${k + 1}${k < s.weeks.length ? ' (empurra ' + (s.weeks[k].director || 'a atual') + ' para frente)' : ' (no final)'}</option>`)}
+          </select>
+          <p className="mt-1.5 text-xs text-muted">${fmtDate(addDays(BASE_START, posVal * 7))} a ${fmtDate(addDays(BASE_START, posVal * 7 + 6))}. As semanas seguintes se ajustam sozinhas.</p>
         </div>
         <${PhotoPicker} id="nw-photo" label="Foto do diretor" shape="round" max=${320} value=${nw.photo} empty="Sem foto" addText="Adicionar foto do diretor" changeText="Trocar foto" onChange=${(v) => setNw({ ...nw, photo: v })} />
         <button type="submit" disabled=${!nw.director.trim()} className="rounded-xl bg-acc px-5 py-2.5 text-sm font-semibold text-bg hover:brightness-110 disabled:opacity-40">Criar semana</button>
       </form>
     </div>`;
   }
+  if (reorder) return html`<${Reorder} weeks=${s.weeks} move=${moveWeek} onDone=${() => setReorder(false)} />`;
   return html`<div className="space-y-4">
     <div className="flex items-end justify-between gap-3">
       <div>
         <h2 className="font-serif text-4xl leading-none">Semanas de estudo</h2>
         <p className="mt-2 font-mono text-xs uppercase tracking-wider text-muted">${s.weeks.length === 1 ? '1 semana' : s.weeks.length + ' semanas'} · ${seenAll} ${seenAll === 1 ? 'filme assistido' : 'filmes assistidos'}</p>
       </div>
-      <button type="button" aria-label="Nova semana" title="Nova semana" onClick=${() => setView('new')} className="glow inline-flex h-11 w-11 items-center justify-center rounded-xl bg-acc text-bg hover:brightness-110 tr"><${Icon} n="plus" s=${22} /></button>
+      <div className="flex shrink-0 items-center gap-2">
+        ${s.weeks.length > 1 ? html`<button type="button" onClick=${() => setReorder(true)} className=${btnCls + ' inline-flex h-11 items-center gap-2'}><${Icon} n="swap" s=${18} />Reordenar</button>` : null}
+        <button type="button" aria-label="Nova semana" title="Nova semana" onClick=${() => setView('new')} className="glow inline-flex h-11 w-11 items-center justify-center rounded-xl bg-acc text-bg hover:brightness-110 tr"><${Icon} n="plus" s=${22} /></button>
+      </div>
     </div>
     ${todayItems.length ? html`<section aria-label="Filme de hoje" className="card space-y-3 !border-warn p-4">
       <p className="lbl !text-warn">Hoje · ${fmtDate(today)}</p>
@@ -1154,11 +1233,25 @@ function App() {
   const delMovie = (wid, mid) => setS((p) => { const reviews = { ...(p.reviews || {}) }; delete reviews[mid]; return { ...p, reviews, weeks: p.weeks.map((w) => (w.id !== wid ? w : { ...w, movies: w.movies.filter((m) => m.id !== mid) })) }; });
   const setDir = (key, patch) => setS((p) => ({ ...p, directors: { ...(p.directors || {}), [key]: { ...((p.directors || {})[key] || {}), ...patch } } }));
   const setReview = (id, patch) => setS((p) => ({ ...p, reviews: { ...(p.reviews || {}), [id]: { ...((p.reviews || {})[id] || {}), ...patch } } }));
-  const addWeek = (data) => setS((p) => ({ ...p, weeks: [...p.weeks, blankWeek(p.weeks.length + 1, data)] }));
+  const addWeek = (data, pos) => setS((p) => {
+    const arr = p.weeks.slice();
+    const at = Math.max(0, Math.min(arr.length, Number.isInteger(pos) ? pos : arr.length));
+    arr.splice(at, 0, blankWeek(data));
+    return { ...p, weeks: renumber(arr) };
+  });
+  const moveWeek = (id, to) => setS((p) => {
+    const from = p.weeks.findIndex((w) => w.id === id);
+    const at = Math.max(0, Math.min(p.weeks.length - 1, to));
+    if (from < 0 || from === at) return p;
+    const arr = p.weeks.slice();
+    const [it] = arr.splice(from, 1);
+    arr.splice(at, 0, it);
+    return { ...p, weeks: renumber(arr) };
+  });
   const delWeek = (id) => setS((p) => {
     const gone = p.weeks.find((w) => w.id === id);
     const reviews = { ...(p.reviews || {}) }; if (gone) gone.movies.forEach((m) => delete reviews[m.id]);
-    return { ...p, weeks: p.weeks.filter((w) => w.id !== id), reviews };
+    return { ...p, weeks: renumber(p.weeks.filter((w) => w.id !== id)), reviews };
   });
   const goReview = (id) => setS((p) => {
     if (id === 'free') return { ...p, tab: 'review', reviewId: 'free' };
@@ -1166,7 +1259,7 @@ function App() {
     const film = r.film || (hit && hit.m.title ? hit.m.title + (hit.m.year ? ' - ' + hit.m.year : '') : '');
     return { ...p, tab: 'review', reviewId: id, reviews: { ...(p.reviews || {}), [id]: { ...r, film } } };
   });
-  const importAll = (d) => setS({ ...d, reviewId: 'free', tab: 'plan' });
+  const importAll = (d) => setS({ ...d, weeks: renumber(d.weeks), reviewId: 'free', tab: 'plan' });
 
   const tabs = [['plan', 'Planejamento'], ['review', 'Review'], ['dir', 'Diretores']];
   const tabKeys = tabs.map((t) => t[0]);
@@ -1215,7 +1308,7 @@ function App() {
       <div className="perf mt-3" />
     </header>
     <main key=${s.tab} className="rise pt-6">
-      ${s.tab === 'plan' ? html`<${Plan} s=${s} addWeek=${addWeek} updWeek=${updWeek} updMovie=${updMovie} addMovie=${addMovie} delMovie=${delMovie} delWeek=${delWeek} openMovie=${goReview} />` : null}
+      ${s.tab === 'plan' ? html`<${Plan} s=${s} addWeek=${addWeek} updWeek=${updWeek} updMovie=${updMovie} addMovie=${addMovie} delMovie=${delMovie} delWeek=${delWeek} moveWeek=${moveWeek} openMovie=${goReview} />` : null}
       ${s.tab === 'dir' ? html`<${Directors} s=${s} setDir=${setDir} />` : null}
       ${s.tab === 'review' ? html`<${Review} s=${s} goReview=${goReview} setReview=${setReview} />` : null}
     </main>
