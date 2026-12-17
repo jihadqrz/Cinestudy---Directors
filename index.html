@@ -132,7 +132,7 @@ const html = htm.bind(React.createElement);
 /* ---------- constantes e dados ---------- */
 const KEY = 'cinestudy:v1';
 const LAST_BACKUP_KEY = 'cinestudy:lastBackup';
-const BASE_START = '2027-01-03'; /* domingo da Semana 1 */
+const BASE_START = '2027-01-04'; /* segunda-feira da Semana 1 */
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 function seed() {
@@ -154,9 +154,9 @@ function blankWeek(data) {
   return { id: data.id || uid(), name: '', director: data.director, start: '', end: '', photo: data.photo || '', movies: [] };
 }
 
-/* Nome e datas dependem só da posição: Semana n vai de domingo a sábado, a partir de BASE_START */
+/* Nome e datas dependem só da posição: Semana n vai de segunda a sexta (sábado e domingo livres), a partir de BASE_START */
 function renumber(weeks) {
-  return weeks.map((w, i) => ({ ...w, name: 'Semana ' + (i + 1), start: addDays(BASE_START, i * 7), end: addDays(BASE_START, i * 7 + 6) }));
+  return weeks.map((w, i) => ({ ...w, name: 'Semana ' + (i + 1), start: addDays(BASE_START, i * 7), end: addDays(BASE_START, i * 7 + 4) }));
 }
 
 /* ---------- utilitários ---------- */
@@ -605,7 +605,7 @@ function Plan({ s, addWeek, updWeek, updMovie, addMovie, delMovie, delWeek, move
           <select id="nw-pos" value=${posVal} onChange=${(e) => setNw({ ...nw, pos: e.target.value })} className=${inputCls}>
             ${Array.from({ length: s.weeks.length + 1 }, (_, k) => html`<option key=${k} value=${k}>Semana ${k + 1}${k < s.weeks.length ? ' (empurra ' + (s.weeks[k].director || 'a atual') + ' para frente)' : ' (no final)'}</option>`)}
           </select>
-          <p className="mt-1.5 text-xs text-muted">${fmtDate(addDays(BASE_START, posVal * 7))} a ${fmtDate(addDays(BASE_START, posVal * 7 + 6))}. As semanas seguintes se ajustam sozinhas.</p>
+          <p className="mt-1.5 text-xs text-muted">${fmtDate(addDays(BASE_START, posVal * 7))} a ${fmtDate(addDays(BASE_START, posVal * 7 + 4))}. As semanas seguintes se ajustam sozinhas.</p>
         </div>
         <${PhotoPicker} id="nw-photo" label="Foto do diretor" shape="round" max=${320} value=${nw.photo} empty="Sem foto" addText="Adicionar foto do diretor" changeText="Trocar foto" onChange=${(v) => setNw({ ...nw, photo: v })} />
         <button type="submit" disabled=${!nw.director.trim()} className="rounded-xl bg-acc px-5 py-2.5 text-sm font-semibold text-bg hover:brightness-110 disabled:opacity-40">Criar semana</button>
